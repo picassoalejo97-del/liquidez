@@ -142,6 +142,14 @@ En el ingreso, con la regla **"Convenio / sindicato"**, se elige el convenio de 
 
 ## Inicio y "Este mes"
 
+- **Avisos** (arriba de todo), cada uno con su acción de un toque:
+  - Gastos que **vencen hoy, mañana o en los próximos 3 días** y los que **ya vencieron sin marcar** → "Ya lo pagué".
+  - **Cobro de hoy** → "Ya lo cobré".
+  - **Resumen de tarjeta cerrado sin importar** (desde el día de cierre hasta el vencimiento) → "Importar".
+  - Lógica pura y testeada en `src/domain/alerts.ts`. Por ahora son avisos dentro de la app (no notificaciones ni emails).
+- **Actualizar saldos** en un solo paso (pantalla `/saldos`): todos los saldos juntos y, de paso, los gastos ya vencidos sin marcar para indicar si se pagaron (así no se descuentan dos veces). Cada saldo guarda cuándo se actualizó; si pasaron **15 días o más** (o nunca se registró la fecha), Inicio avisa.
+- **Carga rápida:** botón "+" flotante en Inicio para cargar un consumo con tarjeta, cuota, suscripción, gasto fijo o variable, ingreso, o actualizar saldos.
+
 - **Hasta tu próximo cobro:** "Te quedan $ X" = saldo de hoy − gastos de este mes que todavía no marcaste como pagados − los del mes siguiente que vencen antes del cobro (si el cobro es el mes que viene y tienen día cargado). Sin saldos cargados, muestra solo lo que falta pagar.
 - **Próximos pagos:** los 5 pagos pendientes más grandes de este mes y el siguiente, ordenados por fecha. Los que ya vencieron y no están marcados se muestran como "Venció el N".
 - **Aviso** si algún mes proyectado queda con resultado o saldo negativo.
@@ -155,6 +163,11 @@ En el ingreso, con la regla **"Convenio / sindicato"**, se elige el convenio de 
 - La proyección arranca **el mes que viene** (12 meses por defecto). El mes en curso se maneja en "Este mes". Inicio y Proyección comparten un selector **Desde / Hasta** (hasta 36 meses), que permite ver también meses pasados. El rango elegido no se guarda.
 - **Meses pasados:** muestran ingresos, gastos y resultado, pero **no saldo acumulado**, porque los saldos cargados son los de hoy. Las cuotas ya pagadas aparecen en sus meses como *reales*. Los montos en USD usan la cotización de hoy.
 - El saldo acumulado se calcula siempre desde el mes en curso, aunque el rango elegido empiece más adelante.
+
+## Formularios
+
+- **Importes con separador de miles** mientras se escribe ("1.500.000,50"). Un punto tipeado al final se toma como coma decimal (teclados que muestran "."). Saldos y cotizaciones usan el mismo campo; los saldos admiten negativos.
+- **Elegir mes:** además de las flechas, tocando el mes se abre una grilla de 12 meses con cambio de año.
 
 ## Reglas de cálculo implementadas
 

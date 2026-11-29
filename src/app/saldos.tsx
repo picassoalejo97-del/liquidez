@@ -37,7 +37,8 @@ export default function UpdateBalances() {
     const now = new Date().toISOString();
     for (const { b, cents } of parsed) upsert('balances', { ...b, amountCents: cents!, updatedAt: now });
     for (const i of overdue) if (paid[i.key]) togglePaid(i.period, i.key);
-    router.back();
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
   };
 
   return (

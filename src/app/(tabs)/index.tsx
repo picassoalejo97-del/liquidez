@@ -12,10 +12,13 @@ import { LiquidityChart } from '../../ui/LiquidityChart';
 import { AccumulatedToggle } from '../../ui/AccumulatedToggle';
 import { RangePicker } from '../../ui/RangePicker';
 import { UsdSalaryCard } from '../../ui/UsdSalaryCard';
+import { QuickAdd } from '../../ui/QuickAdd';
+import { AlertsCard } from '../../ui/AlertsCard';
+import { buildAlerts } from '../../domain/alerts';
 import { colors, spacing } from '../../ui/theme';
 
 export default function Dashboard() {
-  const { data, projection, near, firstRun, hasDemo, loadDemo, clearDemo, startEmpty } = useStore();
+  const { data, projection, near, firstRun, hasDemo, loadDemo, clearDemo, startEmpty, togglePaid } = useStore();
   const cur = data.settings.displayCurrency;
   const [liqMode, setLiqMode] = useState<'next' | 'range'>('next');
   const showAcc = !!data.settings.showAccumulated;
@@ -41,6 +44,7 @@ export default function Dashboard() {
 
   const todayDay = new Date().getDate();
   const balAge = balancesAgeDays(data.balances, new Date());
+  const alerts = buildAlerts(data, near, todayDay, cur, (c) => formatMoney(c, cur, { decimals: false }));
   const ageText = balAge === null ? '' : balAge === Infinity ? 'sin fecha de actualización' : balAge === 0 ? 'actualizados hoy' : balAge === 1 ? 'actualizados ayer' : `actualizados hace ${balAge} días`;
   const thisMonth = near.months.find((m) => m.period === near.todayPeriod);
   const nextMonth = near.months.find((m) => m.period === addMonths(near.todayPeriod, 1));
@@ -72,6 +76,7 @@ export default function Dashboard() {
   };
 
   return (
+    <View style={{ flex: 1 }}>
     <Screen>
       {hasDemo ? (
         <Banner tone="info" action={<Button small variant="secondary" title="Borrar demo" onPress={clearDemo} />}>
@@ -92,6 +97,8 @@ export default function Dashboard() {
           </View>
         </Card>
       ) : null}
+
+      <AlertsCard alerts={alerts} onPaid={togglePaid} />
 
       {balAge !== null && balAge >= STALE_BALANCE_DAYS ? (
         <Banner tone="warning" action={<Button small variant="secondary" title="Actualizar" onPress={() => router.push('/saldos')} />}>
@@ -209,6 +216,9 @@ export default function Dashboard() {
       </Card>
 
       <CurrencyToggle />
+      <View style={{ height: 72 }} />
     </Screen>
+    <QuickAdd cards={data.cards ?? []} />
+    </View>
   );
 }
