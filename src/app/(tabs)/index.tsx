@@ -6,11 +6,9 @@ import { addMonths, capitalize, formatPeriodLong, formatPeriodShort } from '../.
 import { negativeMonths } from '../../domain/projection';
 import { balancesAgeDays, monthItems, STALE_BALANCE_DAYS, untilNextPay, upcomingPayments } from '../../domain/today';
 import { useStore } from '../../state/store';
-import { CurrencyToggle } from '../../ui/CurrencyToggle';
 import { Banner, Button, Card, Chips, Divider, Money, Muted, Row, Screen, Title } from '../../ui/components';
 import { LiquidityChart } from '../../ui/LiquidityChart';
-import { AccumulatedToggle } from '../../ui/AccumulatedToggle';
-import { RangePicker } from '../../ui/RangePicker';
+import { RangeBar } from '../../ui/RangeBar';
 import { UsdSalaryCard } from '../../ui/UsdSalaryCard';
 import { QuickAdd } from '../../ui/QuickAdd';
 import { AlertsCard } from '../../ui/AlertsCard';
@@ -209,13 +207,11 @@ export default function Dashboard() {
       {/* 6. Mes a mes */}
       <Card>
         <Title>Liquidez mes a mes</Title>
-        <RangePicker />
-        <AccumulatedToggle />
+        <View style={{ marginBottom: spacing.sm }}><RangeBar /></View>
         <LiquidityChart months={projection.months} currency={cur} todayPeriod={projection.todayPeriod} showBalance={showAcc} onSelect={(p) => router.push(`/mes/${p}`)} />
         <Muted style={{ marginTop: 6, fontSize: 12 }}>Tocá un mes del gráfico para ver su detalle.</Muted>
       </Card>
 
-      <CurrencyToggle />
       <View style={{ height: 72 }} />
     </Screen>
     <QuickAdd cards={data.cards ?? []} />

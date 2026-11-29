@@ -160,9 +160,15 @@ En el ingreso, con la regla **"Convenio / sindicato"**, se elige el convenio de 
 
 ## Período que se muestra
 
-- La proyección arranca **el mes que viene** (12 meses por defecto). El mes en curso se maneja en "Este mes". Inicio y Proyección comparten un selector **Desde / Hasta** (hasta 36 meses), que permite ver también meses pasados. El rango elegido no se guarda.
+- La proyección arranca **el mes que viene** (12 meses por defecto). El mes en curso se maneja en "Este mes". Inicio y Proyección comparten una **barra de período compacta** ("Dic 26 → Nov 27 · 12 meses") con la moneda al lado. Al tocarla se despliegan atajos (6, 12 o 24 meses, este año, el año que viene), Desde / Hasta (hasta 36 meses, permite ver meses pasados) y la opción de saldo acumulado. El rango elegido no se guarda.
 - **Meses pasados:** muestran ingresos, gastos y resultado, pero **no saldo acumulado**, porque los saldos cargados son los de hoy. Las cuotas ya pagadas aparecen en sus meses como *reales*. Los montos en USD usan la cotización de hoy.
 - El saldo acumulado se calcula siempre desde el mes en curso, aunque el rango elegido empiece más adelante.
+
+## Pantalla de Proyección
+
+- Arriba, la barra de período y moneda; debajo, el **resumen del período**: resultado total, ingresos, gastos, promedio mensual, cuántos meses quedan en negativo y la cotización de referencia (una sola vez).
+- **Mes a mes:** los meses con resultado negativo se resaltan en rojo suave; cada resultado lleva una barra fina proporcional; un punto ámbar indica que el mes incluye estimados. Al final, **Total** y **Promedio**. Tocar un mes abre su detalle.
+- **Simular suba del dólar** y **¿Cómo se calcula?** (supuestos y estados) son secciones plegables.
 
 ## Formularios
 
