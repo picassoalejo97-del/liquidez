@@ -5,15 +5,13 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { LocalCache } from '../cloud/sync';
+import { isStoredData, migrateData } from '../domain/migrate';
 import type { AppData } from '../domain/types';
 
 /** Clave usada antes de existir las cuentas (datos sin usuario). */
 const LEGACY_KEY = 'liquidez:data:v1';
 const cacheKey = (userId: string) => `liquidez:cache:v1:${userId}`;
 
-function isAppData(x: unknown): x is AppData {
-  return !!x && typeof x === 'object' && (x as AppData).schemaVersion === 1 && Array.isArray((x as AppData).incomes);
-}
 
 async function safeGet(key: string): Promise<string | null> {
   try {
@@ -29,7 +27,7 @@ export async function loadCache(userId: string): Promise<LocalCache | null> {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as LocalCache;
-    return isAppData(parsed?.data) ? parsed : null;
+    return isStoredData(parsed?.data) ? { ...parsed, data: migrateData(parsed.data) } : null;
   } catch {
     return null;
   }
@@ -57,7 +55,7 @@ export async function loadLegacyData(): Promise<AppData | null> {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw);
-    return isAppData(parsed) ? parsed : null;
+    return isStoredData(parsed) ? migrateData(parsed) : null;
   } catch {
     return null;
   }

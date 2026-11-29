@@ -4,7 +4,8 @@ import { Switch, Text } from 'react-native';
 import { newId } from '../../domain/factory';
 import { centsToInput, numberToInput } from '../../domain/money';
 import { addMonths } from '../../domain/period';
-import type { Currency, Income, IncomeUpdateRule } from '../../domain/types';
+import type { Currency, FxChoice, Income, IncomeUpdateRule } from '../../domain/types';
+import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { useStore } from '../../state/store';
 import { Banner, Button, Card, Chips, Field, Muted, PeriodPicker, Row, Screen, Title } from '../../ui/components';
 import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireInt, requireNumber, requireText } from '../../ui/form';
@@ -27,7 +28,7 @@ export default function IncomeForm() {
   const [payDay, setPayDay] = useState(existing?.payDay ? String(existing.payDay) : '');
   const [start, setStart] = useState(existing?.startPeriod ?? startPeriod);
   const [end, setEnd] = useState(existing?.endPeriod);
-  const [fxRef, setFxRef] = useState(existing?.fxReferenceId ?? data.settings.displayFxReferenceId);
+  const [fx, setFx] = useState<FxChoice>(existing?.fx ?? data.settings.displayFx);
   const [rule, setRule] = useState<RuleType>(existing?.update.type ?? 'none');
   const [agreementId, setAgreementId] = useState(
     existing?.update.type === 'agreement' ? existing.update.agreementId : data.agreements[0]?.id ?? '',
@@ -64,7 +65,7 @@ export default function IncomeForm() {
       payDay: optionalInt(payDay, e, 'payDay', 1, 31),
       startPeriod: start,
       endPeriod: frequency === 'monthly' ? end : undefined,
-      fxReferenceId: currency === 'USD' || effectiveRule === 'fx' ? fxRef : undefined,
+      fx: currency === 'USD' || effectiveRule === 'fx' ? fx : undefined,
       update: { type: 'none' },
       amountChanges: existing?.amountChanges ?? [],
       overrides: existing?.overrides ?? {},
@@ -114,14 +115,13 @@ export default function IncomeForm() {
         <Title>¿Cómo se actualiza?</Title>
         <Chips value={effectiveRule} onChange={setRule} options={ruleOptions} />
         {currency === 'USD' || effectiveRule === 'fx' ? (
-          <Chips
-            label={currency === 'USD' ? 'Cotización para pasarlo a pesos' : 'Dólar de referencia'}
-            value={fxRef}
-            onChange={setFxRef}
-            options={data.fxReferences.map((r) => ({ value: r.id, label: r.name }))}
+          <FxChoicePicker
+            label={currency === 'USD' ? '¿A qué dólar se te paga?' : 'Dólar de referencia'}
+            value={fx}
+            onChange={setFx}
             hint={currency === 'USD'
-              ? 'El importe queda en USD; cada mes se convierte con la cotización (actual o estimada) de esta referencia.'
-              : 'El importe en pesos acompaña la variación de esta cotización.'}
+              ? 'El importe queda en USD; cada mes se pasa a pesos con este valor (el de hoy o el estimado).'
+              : 'El importe en pesos acompaña la variación de este valor.'}
           />
         ) : null}
         {effectiveRule === 'agreement' ? (

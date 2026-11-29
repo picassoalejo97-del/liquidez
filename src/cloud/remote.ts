@@ -1,4 +1,5 @@
 /** Lectura y escritura de los datos del usuario en Supabase (tabla public.user_data). */
+import { migrateData } from '../domain/migrate';
 import type { AppData } from '../domain/types';
 import { supabase } from './supabase';
 
@@ -15,7 +16,7 @@ function client() {
 export async function fetchRemote(userId: string): Promise<RemoteRecord | null> {
   const { data, error } = await client().from('user_data').select('data, updated_at').eq('user_id', userId).maybeSingle();
   if (error) throw new Error(error.message);
-  return data ? { data: data.data as AppData, updatedAt: data.updated_at as string } : null;
+  return data ? { data: migrateData(data.data), updatedAt: data.updated_at as string } : null;
 }
 
 /** Guarda el documento completo y devuelve la fecha de actualización que asignó el servidor. */

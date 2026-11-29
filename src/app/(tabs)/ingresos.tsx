@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import React from 'react';
 import { Text, View } from 'react-native';
 import { formatMoney } from '../../domain/money';
+import { fxChoiceLabel } from '../../domain/assumptions';
 import { formatPeriodShort } from '../../domain/period';
 import { useStore } from '../../state/store';
 import { Button, Card, DemoBadge, EmptyState, ListItem, Muted, Screen, StatusBadge, Title } from '../../ui/components';
@@ -21,14 +22,14 @@ export default function Ingresos() {
           <Title>Tus ingresos</Title>
           {data.incomes.map((i) => {
             const ag = i.update.type === 'agreement' ? data.agreements.find((a) => a.id === (i.update as { agreementId: string }).agreementId) : undefined;
-            const fx = data.fxReferences.find((r) => r.id === i.fxReferenceId) ?? data.fxReferences.find((r) => r.id === data.settings.displayFxReferenceId);
+            const fxName = fxChoiceLabel(i.fx ?? data.settings.displayFx);
             const line = m0.lines.find((l) => l.itemId === i.id);
             return (
               <ListItem
                 key={i.id}
                 title={i.name}
                 badges={<>{i.kind === 'variable' ? <StatusBadge status="estimated" /> : null}{i.isDemo ? <DemoBadge /> : null}</>}
-                subtitle={`${i.frequency === 'once' ? `Único · ${formatPeriodShort(i.startPeriod)}` : 'Mensual'} · ${incomeRuleLabel(i, ag?.name, fx?.name)}`}
+                subtitle={`${i.frequency === 'once' ? `Único · ${formatPeriodShort(i.startPeriod)}` : 'Mensual'} · ${incomeRuleLabel(i, ag?.name, fxName)}`}
                 onPress={() => router.push(`/ingreso/${i.id}`)}
                 right={
                   <View style={{ alignItems: 'flex-end' }}>

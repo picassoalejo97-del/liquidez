@@ -1,15 +1,17 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
+import { fetchMarketQuotes } from '../cloud/dolarApi';
 import { deleteMyAccount, deleteRemote, fetchRemote, pushRemote } from '../cloud/remote';
 import { decideInitial, shouldAdoptRemote, type LocalCache } from '../cloud/sync';
 import { demoData, emptyData, hasDemoData, removeDemoData } from '../domain/factory';
 import { currentPeriod } from '../domain/period';
+import { applyMarketQuotes } from '../domain/quotes';
 import { projectLiquidity } from '../domain/projection';
-import type { AppData, Period, Projection, Settings } from '../domain/types';
+import type { AppData, FxQuote, Period, Projection, Settings } from '../domain/types';
 import { clearCache, clearLegacyData, loadCache, loadLegacyData, saveCache } from '../storage/repository';
 
 export type Collection =
-  | 'incomes' | 'fixedExpenses' | 'installments' | 'debts' | 'variableExpenses' | 'balances' | 'fxReferences' | 'agreements';
+  | 'incomes' | 'fixedExpenses' | 'installments' | 'debts' | 'variableExpenses' | 'balances' | 'agreements';
 
 type ItemOf<K extends Collection> = AppData[K][number];
 
@@ -38,11 +40,19 @@ interface StoreValue {
   prepareSignOut(force?: boolean): Promise<boolean>;
   retryLoad(): void;
   syncNow(): void;
+  /** Reemplaza una cotización (variación estimada, valores a mano). */
+  updateQuote(quote: FxQuote): void;
+  /** Estado de la consulta de cotizaciones a DolarApi. */
+  quotesStatus: 'idle' | 'loading' | 'error';
+  quotesError?: string;
+  refreshQuotes(): void;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
 const PUSH_DELAY_MS = 800;
 const RETRY_MS = 15_000;
+/** Cada cuánto se vuelven a consultar las cotizaciones como mínimo. */
+const QUOTES_MAX_AGE_MS = 15 * 60_000;
 
 export function StoreProvider({ userId, children }: { userId: string; children: React.ReactNode }) {
   const [status, setStatus] = useState<StoreValue['status']>('loading');
@@ -53,6 +63,11 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   const [data, setData] = useState<AppData>(emptyData);
   const [startPeriod] = useState<Period>(currentPeriod);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [quotesStatus, setQuotesStatus] = useState<StoreValue['quotesStatus']>('idle');
+  const [quotesError, setQuotesError] = useState<string>();
+  const lastQuotesFetch = useRef(0);
+  const firstRunRef = useRef(false);
+  firstRunRef.current = firstRun;
 
   // Estado de sincronización que no necesita re-render.
   const cacheRef = useRef<LocalCache | null>(null);
@@ -175,10 +190,11 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     return () => sub.remove();
   }, [userId, push]);
 
-  const commit = useCallback((updater: (d: AppData) => AppData) => {
+  const commit = useCallback((updater: (d: AppData) => AppData | null) => {
     setFirstRun(false);
     setData((prev) => {
       const next = updater(prev);
+      if (!next) return prev;
       cacheRef.current = {
         data: next, syncedAt: cacheRef.current?.syncedAt ?? null, dirty: true, editedAt: new Date().toISOString(),
       };
@@ -188,6 +204,43 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       return next;
     });
   }, [userId, schedulePush]);
+
+  const refreshQuotes = useCallback(async (force = true) => {
+    if (!force && Date.now() - lastQuotesFetch.current < QUOTES_MAX_AGE_MS) return;
+    lastQuotesFetch.current = Date.now();
+    setQuotesStatus('loading');
+    try {
+      const market = await fetchMarketQuotes();
+      if (!alive.current) return;
+      const now = new Date().toISOString();
+      if (firstRunRef.current) {
+        // Todavía no eligió cómo empezar: se actualiza en pantalla sin guardar.
+        setData((prev) => applyMarketQuotes(prev, market, now) ?? prev);
+      } else {
+        commit((d) => applyMarketQuotes(d, market, now));
+      }
+      setQuotesError(undefined);
+      setQuotesStatus('idle');
+    } catch (e) {
+      if (!alive.current) return;
+      setQuotesError(e instanceof Error ? e.message : String(e));
+      setQuotesStatus('error');
+    }
+  }, [commit]);
+
+  // Consultar cotizaciones al abrir y al volver a la app (como mucho cada 15 minutos).
+  useEffect(() => {
+    if (status !== 'ready') return;
+    void refreshQuotes(false);
+    const onActive = () => { void refreshQuotes(false); };
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const h = () => { if (document.visibilityState === 'visible') onActive(); };
+      document.addEventListener('visibilitychange', h);
+      return () => document.removeEventListener('visibilitychange', h);
+    }
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') onActive(); });
+    return () => sub.remove();
+  }, [status, refreshQuotes]);
 
   const value = useMemo<StoreValue>(() => ({
     status, error, syncStatus, syncError, firstRun, data, startPeriod,
@@ -211,8 +264,11 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       for (const k of ['incomes', 'fixedExpenses', 'installments', 'debts', 'variableExpenses', 'balances', 'agreements'] as const) {
         (merged as unknown as Record<string, unknown[]>)[k] = [...(own[k] as unknown[]), ...(demo[k] as unknown[])];
       }
-      // conservar cotizaciones propias configuradas
-      merged.fxReferences = [...own.fxReferences.filter((r) => r.currentRate > 0), ...demo.fxReferences];
+      // conservar las cotizaciones reales; los valores demo solo cubren las que no tienen datos
+      merged.fxQuotes = demo.fxQuotes.map((dq) => {
+        const mine = own.fxQuotes.find((q) => q.casa === dq.casa);
+        return mine?.current ? { ...mine, monthlyChangePct: mine.monthlyChangePct || dq.monthlyChangePct } : dq;
+      });
       return merged;
     }),
     clearDemo: () => commit(removeDemoData),
@@ -240,7 +296,10 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     },
     retryLoad: () => setLoadAttempt((n) => n + 1),
     syncNow: () => { void push(); },
-  }), [status, error, syncStatus, syncError, firstRun, data, startPeriod, commit, userId, push]);
+    updateQuote: (quote) => commit((d) => ({ ...d, fxQuotes: d.fxQuotes.map((q) => (q.casa === quote.casa ? quote : q)) })),
+    quotesStatus, quotesError,
+    refreshQuotes: () => { void refreshQuotes(true); },
+  }), [status, error, syncStatus, syncError, firstRun, data, startPeriod, commit, userId, push, quotesStatus, quotesError, refreshQuotes]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

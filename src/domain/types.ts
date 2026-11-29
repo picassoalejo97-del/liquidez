@@ -54,7 +54,7 @@ export interface Income {
   startPeriod: Period;
   endPeriod?: Period;
   /** Cotización usada para convertir a ARS (USD) o para indexar (regla 'fx'). */
-  fxReferenceId?: string;
+  fx?: FxChoice;
   update: IncomeUpdateRule;
   amountChanges: AmountChange[];
   overrides: Record<Period, MonthOverride>;
@@ -135,17 +135,36 @@ export interface Balance {
   isDemo?: boolean;
 }
 
-/** Cotización de referencia: pesos por cada dólar. */
-export interface FxReference {
-  id: string;
-  name: string;
-  /** Cotización actual (ARS por USD) para el mes en curso. */
-  currentRate: number;
+/** Cotizaciones disponibles (se obtienen de DolarApi; el usuario no las crea). */
+export type FxCasa = 'oficial' | 'blue' | 'bolsa' | 'cripto';
+/** Qué valor de la cotización se usa: compra, promedio entre compra y venta, o venta. */
+export type FxSide = 'buy' | 'avg' | 'sell';
+
+export interface FxChoice {
+  casa: FxCasa;
+  side: FxSide;
+}
+
+/** Pesos por dólar. */
+export interface FxPair {
+  compra: number;
+  venta: number;
+}
+
+export interface FxQuote {
+  casa: FxCasa;
+  /** Cotización de hoy; null si nunca se pudo obtener ni se cargó a mano. */
+  current: FxPair | null;
+  /** 'api': obtenida de DolarApi · 'manual': cargada por el usuario (sin conexión). */
+  source?: 'api' | 'manual';
+  /** Fecha de la cotización según la fuente (ISO). */
+  quotedAt?: string;
+  /** Momento en que la app consultó la fuente (ISO). */
+  fetchedAt?: string;
   /** Variación mensual estimada (%) para proyectar meses futuros. */
   monthlyChangePct: number;
   /** Cotizaciones cargadas a mano por mes. La proyección continúa desde la última. */
-  overrides: Record<Period, number>;
-  isDemo?: boolean;
+  overrides: Record<Period, FxPair>;
 }
 
 export type IncreaseStatus = 'published' | 'estimated';
@@ -172,20 +191,21 @@ export interface SalaryAgreement {
 export interface Settings {
   displayCurrency: Currency;
   /** Cotización usada para consolidar y mostrar ARS/USD. */
-  displayFxReferenceId: string;
+  displayFx: FxChoice;
   /** Inflación mensual estimada (%) para gastos con "evolución estimada". */
   inflationMonthlyPct: number;
 }
 
 export interface AppData {
-  schemaVersion: 1;
+  schemaVersion: 2;
   incomes: Income[];
   fixedExpenses: FixedExpense[];
   installments: CardInstallment[];
   debts: Debt[];
   variableExpenses: VariableExpense[];
   balances: Balance[];
-  fxReferences: FxReference[];
+  /** Siempre las cuatro cotizaciones de FX_CASAS. */
+  fxQuotes: FxQuote[];
   agreements: SalaryAgreement[];
   settings: Settings;
 }
@@ -195,7 +215,9 @@ export type ItemType = 'income' | 'fixed' | 'installment' | 'debt' | 'variable';
 export type FxSource = 'current' | 'manual' | 'projected';
 
 export interface FxInfo {
-  referenceId: string;
+  casa: FxCasa;
+  side: FxSide;
+  /** Ej.: "MEP · venta". */
   referenceName: string;
   rate: number;
   source: FxSource;

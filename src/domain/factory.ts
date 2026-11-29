@@ -1,7 +1,11 @@
 import { addMonths } from './period';
-import type { AppData, Period } from './types';
+import { FX_CASAS } from './assumptions';
+import type { AppData, FxQuote, Period } from './types';
 
-export const DEFAULT_FX_ID = 'fx-default';
+/** Las cuatro cotizaciones, sin datos (se completan al consultar DolarApi). */
+export function emptyQuotes(): FxQuote[] {
+  return FX_CASAS.map((casa) => ({ casa, current: null, monthlyChangePct: 0, overrides: {} }));
+}
 
 let counter = 0;
 export function newId(prefix: string): string {
@@ -9,19 +13,19 @@ export function newId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${counter.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-/** Estado inicial sin datos. La cotización arranca en 0 para obligar a configurarla. */
+/** Estado inicial sin datos. */
 export function emptyData(): AppData {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     incomes: [],
     fixedExpenses: [],
     installments: [],
     debts: [],
     variableExpenses: [],
     balances: [],
-    fxReferences: [{ id: DEFAULT_FX_ID, name: 'Dólar de referencia', currentRate: 0, monthlyChangePct: 0, overrides: {} }],
+    fxQuotes: emptyQuotes(),
     agreements: [],
-    settings: { displayCurrency: 'ARS', displayFxReferenceId: DEFAULT_FX_ID, inflationMonthlyPct: 0 },
+    settings: { displayCurrency: 'ARS', displayFx: { casa: 'oficial', side: 'sell' }, inflationMonthlyPct: 0 },
   };
 }
 
@@ -32,10 +36,13 @@ export function emptyData(): AppData {
 export function demoData(start: Period): AppData {
   const p = (n: number) => addMonths(start, n);
   return {
-    schemaVersion: 1,
-    fxReferences: [
-      { id: 'demo-fx-ref', name: 'Referencia demo', currentRate: 1200, monthlyChangePct: 2, overrides: {}, isDemo: true },
-      { id: 'demo-fx-alt', name: 'Alternativa demo', currentRate: 1250, monthlyChangePct: 2.5, overrides: {}, isDemo: true },
+    schemaVersion: 2,
+    // Valores de respaldo (ficticios) por si no se pudieron obtener las cotizaciones reales.
+    fxQuotes: [
+      { casa: 'oficial', current: { compra: 1150, venta: 1200 }, source: 'manual', monthlyChangePct: 2, overrides: {} },
+      { casa: 'blue', current: { compra: 1230, venta: 1250 }, source: 'manual', monthlyChangePct: 2.5, overrides: {} },
+      { casa: 'bolsa', current: { compra: 1240, venta: 1255 }, source: 'manual', monthlyChangePct: 2.5, overrides: {} },
+      { casa: 'cripto', current: { compra: 1260, venta: 1270 }, source: 'manual', monthlyChangePct: 2.5, overrides: {} },
     ],
     agreements: [
       {
@@ -58,7 +65,7 @@ export function demoData(start: Period): AppData {
       },
       {
         id: 'demo-income-usd', name: 'Trabajo freelance en USD (demo)', kind: 'fixed', amountCents: 80_000, currency: 'USD',
-        frequency: 'monthly', payDay: 5, startPeriod: start, fxReferenceId: 'demo-fx-alt', update: { type: 'none' },
+        frequency: 'monthly', payDay: 5, startPeriod: start, fx: { casa: 'bolsa', side: 'buy' }, update: { type: 'none' },
         amountChanges: [], overrides: {}, isDemo: true,
       },
     ],
@@ -101,11 +108,11 @@ export function demoData(start: Period): AppData {
       { id: 'demo-bal-bank', name: 'Cuenta bancaria (demo)', kind: 'bank', currency: 'ARS', amountCents: 50_000_000, isDemo: true },
       { id: 'demo-bal-usd', name: 'Efectivo en dólares (demo)', kind: 'cash', currency: 'USD', amountCents: 50_000, isDemo: true },
     ],
-    settings: { displayCurrency: 'ARS', displayFxReferenceId: 'demo-fx-ref', inflationMonthlyPct: 2.5 },
+    settings: { displayCurrency: 'ARS', displayFx: { casa: 'oficial', side: 'sell' }, inflationMonthlyPct: 2.5 },
   };
 }
 
-const COLLECTIONS = ['incomes', 'fixedExpenses', 'installments', 'debts', 'variableExpenses', 'balances', 'fxReferences', 'agreements'] as const;
+const COLLECTIONS = ['incomes', 'fixedExpenses', 'installments', 'debts', 'variableExpenses', 'balances', 'agreements'] as const;
 
 export function hasDemoData(data: AppData): boolean {
   return COLLECTIONS.some((k) => (data[k] as { isDemo?: boolean }[]).some((x) => x.isDemo));
@@ -117,13 +124,9 @@ export function removeDemoData(data: AppData): AppData {
   for (const k of COLLECTIONS) {
     (out as unknown as Record<string, unknown[]>)[k] = (data[k] as { isDemo?: boolean }[]).filter((x) => !x.isDemo);
   }
-  if (out.fxReferences.length === 0) out.fxReferences = emptyData().fxReferences;
   const keepIds = new Set(out.agreements.map((a) => a.id));
   out.incomes = out.incomes.map((i) =>
     i.update.type === 'agreement' && !keepIds.has(i.update.agreementId) ? { ...i, update: { type: 'none' } } : i,
   );
-  if (!out.fxReferences.some((r) => r.id === out.settings.displayFxReferenceId)) {
-    out.settings = { ...out.settings, displayFxReferenceId: out.fxReferences[0].id };
-  }
   return out;
 }

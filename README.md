@@ -143,12 +143,16 @@ La interfaz, la persistencia y la lógica de cálculo están separadas. Las pant
 
 ## Fuentes externas: estado actual
 
-**No hay integraciones externas implementadas.**
-
-- **Cotizaciones:** el usuario carga el valor actual, la variación estimada y, si quiere, el valor de meses puntuales. La app no descarga cotizaciones.
+- **Cotizaciones del dólar:** se obtienen de **DolarApi** (https://dolarapi.com/v1/dolares), un servicio público y gratuito, sin garantía de disponibilidad.
+  - La app ofrece solo cuatro cotizaciones: **Oficial, Blue, MEP y Cripto**. El usuario no las crea.
+  - Para cada ingreso en USD, y para la conversión general, se elige la cotización y el valor: **compra, promedio entre compra y venta, o venta**.
+  - Se consultan al abrir la app y al volver a ella, como mucho cada 15 minutos, además del botón "Actualizar".
+  - Los meses futuros se proyectan con una variación mensual estimada por cotización, que se aplica igual a compra y venta. Se pueden fijar a mano compra y venta de cualquier mes.
+  - Si DolarApi no responde, se usa el último valor guardado. Si nunca se pudo obtener, se puede cargar a mano el valor de hoy.
+  - Los datos guardados con la versión anterior (cotizaciones creadas por el usuario) se migran solos: cada una se asigna a Oficial, Blue, MEP o Cripto según su nombre, con valor "venta".
 - **Aumentos salariales por convenio o sindicato:** el usuario carga los aumentos publicados (con su fuente, opcional) y los estimados. No hay conexión con sindicatos ni con fuentes oficiales.
 
-La proyección funciona completa sin conexión. Para incorporar fuentes automáticas más adelante, el punto de integración natural es escribir en `fxReferences[].overrides` y `agreements[].increases` con estado *publicado*. El motor no necesita cambios para eso.
+La proyección funciona completa sin conexión con los últimos valores guardados. Para incorporar una fuente automática de aumentos salariales, el punto de integración natural es escribir en `agreements[].increases` con estado *publicado*.
 
 ## Pruebas
 

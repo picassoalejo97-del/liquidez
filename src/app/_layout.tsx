@@ -53,7 +53,7 @@ function AppStack() {
       <Stack.Screen name="deuda/[id]" options={{ title: 'Deuda o préstamo' }} />
       <Stack.Screen name="variable/[id]" options={{ title: 'Gasto variable' }} />
       <Stack.Screen name="saldo/[id]" options={{ title: 'Saldo' }} />
-      <Stack.Screen name="cotizacion/[id]" options={{ title: 'Cotización del dólar' }} />
+      <Stack.Screen name="cotizacion/[casa]" options={{ title: "Cotización del dólar" }} />
       <Stack.Screen name="convenio/[id]" options={{ title: 'Convenio / aumentos' }} />
       <Stack.Screen name="mes/[period]" options={{ title: 'Detalle del mes' }} />
     </Stack>

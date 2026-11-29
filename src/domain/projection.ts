@@ -2,11 +2,11 @@
  * Motor de proyección de liquidez. Funciones puras: reciben los datos y el mes
  * inicial y devuelven la proyección. No dependen de la interfaz ni del almacenamiento.
  */
-import { agreementFactor, fxRateFor, inflationFactor, percentFactor, type FactorResult } from './assumptions';
+import { agreementFactor, FX_CASA_LABEL, fxChoiceLabel, fxRateFor, inflationFactor, percentFactor, type FactorResult } from './assumptions';
 import { applyFactor, convert, formatNumber, sum } from './money';
 import { comparePeriods, diffMonths, formatPeriodShort, periodRange } from './period';
 import type {
-  AmountChange, AppData, Cents, Currency, FixedExpense, FxInfo, FxReference, Income, MonthOverride,
+  AmountChange, AppData, Cents, Currency, FixedExpense, FxChoice, FxInfo, FxQuote, Income, MonthOverride,
   MonthProjection, MonthTotals, Period, Projection, ProjectionLine, StatusBreakdown, ValueStatus,
 } from './types';
 
@@ -18,12 +18,14 @@ function worst(a: ValueStatus, b: ValueStatus): ValueStatus {
   return STATUS_RANK[a] >= STATUS_RANK[b] ? a : b;
 }
 
-export function findFxReference(data: AppData, id?: string): FxReference | undefined {
-  return (
-    (id ? data.fxReferences.find((r) => r.id === id) : undefined) ??
-    data.fxReferences.find((r) => r.id === data.settings.displayFxReferenceId) ??
-    data.fxReferences[0]
-  );
+export function findQuote(data: AppData, choice: FxChoice): FxQuote | undefined {
+  return data.fxQuotes.find((q) => q.casa === choice.casa);
+}
+
+/** Cotización de una elección en un mes (null si no hay datos de esa cotización). */
+export function fxFor(data: AppData, choice: FxChoice, period: Period, start: Period): FxInfo | null {
+  const q = findQuote(data, choice);
+  return q ? fxRateFor(q, choice.side, period, start) : null;
 }
 
 function inWindow(p: Period, start?: Period, end?: Period): boolean {
@@ -83,10 +85,11 @@ function incomeValue(data: AppData, income: Income, p: Period, start: Period, wa
     f = percentFactor(u, base.period, p);
     rule = 'Aumento manual';
   } else if (u.type === 'fx') {
-    const ref = findFxReference(data, income.fxReferenceId);
-    if (ref) {
-      const from = fxRateFor(ref, comparePeriods(base.period, start) < 0 ? start : base.period, start);
-      const to = fxRateFor(ref, p, start);
+    const choice = income.fx ?? data.settings.displayFx;
+    const from = fxFor(data, choice, comparePeriods(base.period, start) < 0 ? start : base.period, start);
+    const to = fxFor(data, choice, p, start);
+    if (from && to) {
+      const ref = { name: fxChoiceLabel(choice) };
       if (from.rate > 0) {
         f = {
           factor: to.rate / from.rate,
@@ -149,8 +152,7 @@ function emptyBreakdown(): StatusBreakdown {
 
 export function computeInitialBalance(data: AppData, start: Period): Record<Currency, Cents> | null {
   if (data.balances.length === 0) return null;
-  const ref = findFxReference(data);
-  const rate = ref ? fxRateFor(ref, start, start).rate : 0;
+  const rate = fxFor(data, data.settings.displayFx, start, start)?.rate ?? 0;
   const out = {} as Record<Currency, Cents>;
   for (const c of CURRENCIES) out[c] = sum(data.balances.map((b) => convert(b.amountCents, b.currency, c, rate)));
   return out;
@@ -158,15 +160,15 @@ export function computeInitialBalance(data: AppData, start: Period): Record<Curr
 
 export function projectLiquidity(data: AppData, startPeriod: Period, monthsCount = HORIZON_MONTHS): Projection {
   const warnings = new Set<string>();
-  const displayRef = findFxReference(data);
-  if (!displayRef || !(displayRef.currentRate > 0)) {
-    warnings.add('Configurá una cotización del dólar en Supuestos para convertir entre ARS y USD.');
+  const displayChoice = data.settings.displayFx;
+  if (!fxFor(data, displayChoice, startPeriod, startPeriod)) {
+    warnings.add(`No hay datos de la cotización ${FX_CASA_LABEL[displayChoice.casa]}. Actualizá las cotizaciones o cargala a mano en Supuestos.`);
   }
   const initialBalance = computeInitialBalance(data, startPeriod);
   const running = initialBalance ? { ...initialBalance } : null;
 
   const months: MonthProjection[] = periodRange(startPeriod, monthsCount).map((p, index) => {
-    const displayFx = displayRef ? fxRateFor(displayRef, p, startPeriod) : null;
+    const displayFx = fxFor(data, displayChoice, p, startPeriod);
     const lines: ProjectionLine[] = [];
 
     for (const inc of data.incomes) {
@@ -175,9 +177,9 @@ export function projectLiquidity(data: AppData, startPeriod: Period, monthsCount
       const v = incomeValue(data, inc, p, startPeriod, warnings);
       if (v.cents === 0) continue;
       let fx = displayFx;
-      if (inc.currency === 'USD' && inc.fxReferenceId) {
-        const ref = data.fxReferences.find((r) => r.id === inc.fxReferenceId);
-        if (ref) fx = fxRateFor(ref, p, startPeriod);
+      if (inc.currency === 'USD' && inc.fx) {
+        fx = fxFor(data, inc.fx, p, startPeriod);
+        if (!fx) warnings.add(`No hay datos de la cotización ${FX_CASA_LABEL[inc.fx.casa]} para convertir "${inc.name}".`);
       }
       lines.push(buildLine(
         { itemId: inc.id, itemType: 'income', name: inc.name, direction: 'in', originalCents: v.cents, currency: inc.currency, explanation: v.explanation, isDemo: inc.isDemo },

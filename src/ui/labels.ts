@@ -23,6 +23,15 @@ export const ITEM_ROUTE: Record<ItemType, string> = {
   income: '/ingreso', fixed: '/gasto', installment: '/cuota', debt: '/deuda', variable: '/variable',
 };
 
+/** "29/11 11:57" a partir de una fecha ISO. */
+export function formatQuoteDate(iso?: string): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
 export function incomeRuleLabel(i: Income, agreementName?: string, fxName?: string): string {
   const u = i.update;
   switch (u.type) {

@@ -3,7 +3,8 @@ import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { formatNumber, formatPlain } from '../../domain/money';
 import { formatPeriodShort } from '../../domain/period';
-import { findFxReference } from '../../domain/projection';
+import { fxChoiceLabel } from '../../domain/assumptions';
+import { findQuote, fxFor } from '../../domain/projection';
 import { useStore } from '../../state/store';
 import { CurrencyToggle } from '../../ui/CurrencyToggle';
 import { Banner, Button, Card, Muted, Screen, StatusBadge, Title } from '../../ui/components';
@@ -14,7 +15,8 @@ const FX_SOURCE = { current: 'actual', manual: 'manual', projected: 'estimada' }
 export default function Proyeccion() {
   const { data, projection } = useStore();
   const cur = data.settings.displayCurrency;
-  const ref = findFxReference(data);
+  const ref = findQuote(data, data.settings.displayFx);
+  const today = fxFor(data, data.settings.displayFx, projection.startPeriod, projection.startPeriod);
   return (
     <Screen>
       <CurrencyToggle />
@@ -63,8 +65,8 @@ export default function Proyeccion() {
         <Title>Supuestos usados</Title>
         <View style={{ gap: 6 }}>
           <Text style={{ color: colors.text }}>
-            Cotización para convertir: <Text style={{ fontWeight: '700' }}>{ref?.name ?? '—'}</Text>
-            {ref ? ` · hoy $${formatNumber(ref.currentRate)} · variación estimada ${formatNumber(ref.monthlyChangePct)}% mensual` : ''}
+            Cotización para convertir: <Text style={{ fontWeight: '700' }}>{fxChoiceLabel(data.settings.displayFx)}</Text>
+            {today ? ` · hoy $${formatNumber(today.rate)}` : ' · sin datos'}{ref ? ` · variación estimada ${formatNumber(ref.monthlyChangePct)}% mensual` : ''}
             {ref && Object.keys(ref.overrides).length ? ` · ${Object.keys(ref.overrides).length} mes(es) cargados a mano` : ''}
           </Text>
           <Text style={{ color: colors.text }}>Inflación estimada para gastos: {formatNumber(data.settings.inflationMonthlyPct)}% mensual</Text>
