@@ -94,6 +94,14 @@ src/
 
 La interfaz, la persistencia y la lógica de cálculo están separadas. Las pantallas nunca calculan: leen la `Projection` que devuelve `projectLiquidity(data, mesInicial)`.
 
+## Aguinaldo (SAC)
+
+- Al cargar un ingreso mensual se pregunta **"¿Cobrás aguinaldo?"** (respuesta obligatoria). Los ingresos cargados antes quedan sin responder y la pestaña Ingresos avisa para indicarlo.
+- Se suma como una **línea aparte** ("Aguinaldo · Sueldo") en **junio (día 30)** y **diciembre (día 18)**, las fechas límite de pago. Se puede marcar como cobrado por separado del sueldo.
+- **Importe:** 50% de la mayor remuneración mensual del semestre (enero–junio o julio–diciembre, por mes trabajado). Con sueldo a mes vencido, el sueldo de cada mes trabajado es el que se cobra el mes siguiente. Incluye los aumentos proyectados (convenio o % manual), pero **no** los bonos ni sumas no remunerativas, ni importes cargados a mano para un mes.
+- Si hay aumentos estimados en el semestre, el aguinaldo queda como *estimado*. Si el trabajo termina antes (fecha de fin), no se proyecta. Se asume el semestre completo trabajado (no se calcula el proporcional).
+- Si el día de pago de este mes ya pasó, se toma como cobrado (como el sueldo).
+
 ## Tarjetas de crédito
 
 En Gastos → **Tarjetas de crédito** se agrega cada tarjeta que se use (sin límite), con su **día de cierre**, **día de vencimiento** y cómo se paga la parte en dólares: **en pesos** (por defecto al dólar tarjeta venta; se puede elegir otro, por ejemplo MEP) o **con dólares**.

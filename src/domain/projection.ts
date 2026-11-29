@@ -6,7 +6,7 @@ import { agreementFactor, FX_CASA_LABEL, fxRateFor, inflationFactor, percentFact
 import { effectiveInflationPct } from './inflation';
 import { bonusesFor, resolveAgreement, toPaymentSchedule } from './agreements';
 import { applyFactor, convert, formatMoney, sum } from './money';
-import { addMonths, comparePeriods, diffMonths, formatPeriodShort, periodRange } from './period';
+import { addMonths, comparePeriods, diffMonths, formatPeriodShort, makePeriod, parsePeriod, periodRange } from './period';
 import { cardBill, cardsOf, cardUsdFx } from './cards';
 import type {
   AmountChange, AppData, Cents, Currency, FixedExpense, FxChoice, FxInfo, FxQuote, Income, MonthOverride,
@@ -97,8 +97,12 @@ function describeBase(base: { period: Period; fromChange: boolean }): string {
   return base.fromChange ? `importe vigente desde ${formatPeriodShort(base.period)}` : 'importe cargado';
 }
 
-function incomeValue(data: AppData, income: Income, p: Period, warnings: Set<string>): NativeValue {
-  const ov = income.overrides[p];
+function incomeValue(
+  data: AppData, income: Income, p: Period, warnings: Set<string>,
+  /** Solo la parte remunerativa: sin bonos del convenio ni importes cargados a mano. */
+  remunerative = false,
+): NativeValue {
+  const ov = remunerative ? undefined : income.overrides[p];
   if (ov) return overrideValue(ov);
   const base = baseAmountAt(income, p);
   let f: FactorResult = { factor: 1, estimated: false, notes: [] };
@@ -115,7 +119,7 @@ function incomeValue(data: AppData, income: Income, p: Period, warnings: Set<str
       f = agreementFactor(ag, base.period, p, effectiveInflationPct(data.settings));
       rule = `Aumentos según ${ag.name}`;
       // Bonos / sumas no remunerativas del convenio (en pesos, solo para ingresos en pesos).
-      if (income.currency === 'ARS') {
+      if (income.currency === 'ARS' && !remunerative) {
         for (const b of bonusesFor(ag, p)) {
           bonusCents += b.amountCents;
           if (b.status === 'estimated') bonusEstimated = true;
@@ -133,6 +137,37 @@ function incomeValue(data: AppData, income: Income, p: Period, warnings: Set<str
   const status: ValueStatus = income.kind === 'variable' || f.estimated || bonusEstimated ? 'estimated' : 'confirmed';
   const detail = [describeBase(base), ...f.notes, ...bonusNotes].join('; ');
   return { cents, status, explanation: `${rule}: ${detail}` };
+}
+
+/** Aguinaldo (SAC): se paga en junio (hasta el 30) y diciembre (hasta el 18). */
+export const AGUINALDO_PAY_DAY: Record<number, number> = { 6: 30, 12: 18 };
+
+/**
+ * Aguinaldo de `p` (junio o diciembre): 50% de la mayor remuneración mensual del
+ * semestre (ene–jun o jul–dic, por mes trabajado). No incluye bonos ni sumas no
+ * remunerativas. Con sueldo a mes vencido, el sueldo de cada mes trabajado es el
+ * que se cobra el mes siguiente. Se asume el semestre completo trabajado.
+ */
+export function aguinaldoValue(data: AppData, inc: Income, p: Period, warnings: Set<string>): NativeValue | null {
+  const { year, month } = parsePeriod(p);
+  if (!inc.aguinaldo || inc.frequency !== 'monthly' || !AGUINALDO_PAY_DAY[month]) return null;
+  if (!inWindow(p, inc.startPeriod, inc.endPeriod)) return null;
+  const lag = inc.salaryLag ?? 1;
+  const firstWorked = makePeriod(year, month - 5);
+  let best: { cents: Cents; worked: Period } | null = null;
+  let estimated = false;
+  for (let k = 0; k < 6; k++) {
+    const worked = addMonths(firstWorked, k);
+    const v = incomeValue(data, inc, addMonths(worked, lag), warnings, true);
+    if (v.status === 'estimated') estimated = true;
+    if (!best || v.cents > best.cents) best = { cents: v.cents, worked };
+  }
+  if (!best || best.cents <= 0) return null;
+  return {
+    cents: Math.round(best.cents / 2),
+    status: estimated || inc.kind === 'variable' ? 'estimated' : 'confirmed',
+    explanation: `50% del mejor sueldo del semestre (${formatPeriodShort(firstWorked)} a ${formatPeriodShort(addMonths(firstWorked, 5))}): ${formatMoney(best.cents, inc.currency, { decimals: false })}, de ${formatPeriodShort(best.worked)}`,
+  };
 }
 
 const FREQ_STEP: Record<FixedExpense['frequency'], number> = { monthly: 1, bimonthly: 2, quarterly: 3, annual: 12 };
@@ -246,6 +281,23 @@ export function projectLiquidity(
       lines.push(buildLine(
         { itemId: inc.id, itemType: 'income', name: inc.name, direction: 'in', day: inc.payDay, originalCents: v.cents, currency: inc.currency, explanation: v.explanation, isDemo: inc.isDemo },
         v.status, fx,
+      ));
+    }
+
+    // Aguinaldo: línea aparte en junio y diciembre.
+    for (const inc of data.incomes) {
+      const sac = aguinaldoValue(data, inc, p, warnings);
+      if (!sac) continue;
+      const day = AGUINALDO_PAY_DAY[parsePeriod(p).month];
+      const name = `Aguinaldo · ${inc.name}`;
+      if (p === todayPeriod && todayDay !== undefined && todayDay > day) {
+        collected.push({ itemId: inc.id, name, payDay: day, currency: inc.currency });
+        continue;
+      }
+      const fx = inc.currency === 'USD' ? fxFor(data, inc.fx ?? displayChoice, p, todayPeriod, simulatedFxPct) : displayFx;
+      lines.push(buildLine(
+        { itemId: inc.id, itemType: 'aguinaldo', name, direction: 'in', day, originalCents: sac.cents, currency: inc.currency, explanation: sac.explanation, isDemo: inc.isDemo },
+        sac.status, fx,
       ));
     }
 

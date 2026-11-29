@@ -28,6 +28,7 @@ export default function IncomeForm() {
   const [amount, setAmount] = useState(existing ? centsToInput(existing.amountCents) : '');
   const [frequency, setFrequency] = useState<Income['frequency']>(existing?.frequency ?? 'monthly');
   const [payDay, setPayDay] = useState(existing?.payDay ? String(existing.payDay) : '');
+  const [aguinaldo, setAguinaldo] = useState<'' | 'si' | 'no'>(existing?.aguinaldo === true ? 'si' : existing?.aguinaldo === false ? 'no' : '');
   const [salaryLag, setSalaryLag] = useState<'0' | '1'>(existing?.salaryLag === 0 ? '0' : '1');
   const [start, setStart] = useState(existing?.startPeriod ?? startPeriod);
   const [end, setEnd] = useState(existing?.endPeriod);
@@ -68,6 +69,7 @@ export default function IncomeForm() {
       // En los mensuales el día es obligatorio: indica si el cobro de este mes ya pasó.
       payDay: frequency === 'monthly' ? requireInt(payDay, e, 'payDay', 1, 31) : optionalInt(payDay, e, 'payDay', 1, 31),
       salaryLag: salaryLag === '0' ? 0 : undefined,
+      aguinaldo: frequency === 'monthly' ? aguinaldo === 'si' : undefined,
       startPeriod: start,
       endPeriod: frequency === 'monthly' ? end : undefined,
       fx: currency === 'USD' ? fx : undefined,
@@ -77,6 +79,7 @@ export default function IncomeForm() {
       isDemo: existing?.isDemo,
     };
     if (end && end < start) e.end = 'La fecha de fin no puede ser anterior al inicio.';
+    if (frequency === 'monthly' && !aguinaldo) e.aguinaldo = 'Indicá si cobrás aguinaldo.';
     if (effectiveRule === 'agreement') {
       let agreementId = '';
       if (agreementKey.startsWith('own:')) agreementId = agreementKey.slice(4);
@@ -129,6 +132,16 @@ export default function IncomeForm() {
           value={payDay} onChangeText={setPayDay} keyboardType="number-pad" placeholder="Ej: 5" error={errors.payDay}
           hint={frequency === 'monthly' ? 'Si el día de cobro de este mes ya pasó, ese sueldo se toma como cobrado y la proyección arranca en el próximo.' : undefined}
         />
+        {frequency === 'monthly' ? (
+          <>
+            <Chips label="¿Cobrás aguinaldo?" value={aguinaldo} onChange={setAguinaldo}
+              options={[{ value: 'si', label: 'Sí' }, { value: 'no', label: 'No' }]}
+              hint={aguinaldo === 'si'
+                ? 'Se suma medio sueldo en junio (hasta el 30) y en diciembre (hasta el 18): el 50% del mejor sueldo de cada semestre, sin bonos ni sumas no remunerativas.'
+                : 'Si sos empleado/a en relación de dependencia, lo normal es que sí.'} />
+            {errors.aguinaldo ? <Text style={{ color: colors.negative, marginTop: -8, marginBottom: 8 }}>{errors.aguinaldo}</Text> : null}
+          </>
+        ) : null}
       </Card>
 
       <Card>

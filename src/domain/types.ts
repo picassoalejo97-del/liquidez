@@ -54,6 +54,11 @@ export interface Income {
    * aumentos y bonos de los convenios, que se informan por mes trabajado.
    */
   salaryLag?: 0 | 1;
+  /**
+   * Cobra aguinaldo (SAC): medio sueldo en junio y diciembre. undefined = todavía no
+   * se respondió (ingresos cargados antes de que existiera la pregunta).
+   */
+  aguinaldo?: boolean;
   /** Mes desde el que rige el importe cargado (y primer cobro si es único). */
   startPeriod: Period;
   endPeriod?: Period;
@@ -338,7 +343,7 @@ export interface AppData {
   paidItems?: Record<Period, string[]>;
 }
 
-export type ItemType = 'income' | 'fixed' | 'installment' | 'debt' | 'variable' | 'card';
+export type ItemType = 'income' | 'aguinaldo' | 'fixed' | 'installment' | 'debt' | 'variable' | 'card';
 
 export type FxSource = 'current' | 'manual' | 'projected';
 

@@ -65,12 +65,12 @@ export function demoData(start: Period): AppData {
     incomes: [
       {
         id: 'demo-income-salary', name: 'Sueldo (demo)', kind: 'fixed', amountCents: 150_000_000, currency: 'ARS',
-        frequency: 'monthly', payDay: 1, startPeriod: start, update: { type: 'agreement', agreementId: 'demo-agr' },
+        frequency: 'monthly', payDay: 1, aguinaldo: true, startPeriod: start, update: { type: 'agreement', agreementId: 'demo-agr' },
         amountChanges: [], overrides: {}, isDemo: true,
       },
       {
         id: 'demo-income-usd', name: 'Trabajo freelance en USD (demo)', kind: 'fixed', amountCents: 80_000, currency: 'USD',
-        frequency: 'monthly', payDay: 5, startPeriod: start, fx: { casa: 'bolsa', side: 'buy' }, update: { type: 'none' },
+        frequency: 'monthly', payDay: 5, aguinaldo: false, startPeriod: start, fx: { casa: 'bolsa', side: 'buy' }, update: { type: 'none' },
         amountChanges: [], overrides: {}, isDemo: true,
       },
     ],

@@ -16,11 +16,11 @@ export const BALANCE_KIND_LABEL: Record<BalanceKind, string> = {
 };
 
 export const ITEM_TYPE_LABEL: Record<ItemType, string> = {
-  income: 'Ingreso', fixed: 'Gasto fijo', installment: 'Cuota de tarjeta', debt: 'Deuda / préstamo', variable: 'Gasto variable', card: 'Resumen de tarjeta',
+  income: 'Ingreso', aguinaldo: 'Aguinaldo', fixed: 'Gasto fijo', installment: 'Cuota de tarjeta', debt: 'Deuda / préstamo', variable: 'Gasto variable', card: 'Resumen de tarjeta',
 };
 
 export const ITEM_ROUTE: Record<ItemType, string> = {
-  income: '/ingreso', fixed: '/gasto', installment: '/cuota', debt: '/deuda', variable: '/variable', card: '/tarjeta',
+  income: '/ingreso', aguinaldo: '/ingreso', fixed: '/gasto', installment: '/cuota', debt: '/deuda', variable: '/variable', card: '/tarjeta',
 };
 
 /** "29/11 11:57" a partir de una fecha ISO. */
