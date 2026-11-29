@@ -74,7 +74,7 @@ function pct(n: number): string {
  * aumentos vigentes en ese mes) y period. Incluye aumentos cargados (publicados o
  * estimados) y, después del último cargado, el aumento futuro estimado periódico.
  */
-export function agreementFactor(agreement: SalaryAgreement, basePeriod: Period, period: Period): FactorResult {
+export function agreementFactor(agreement: SalaryAgreement, basePeriod: Period, period: Period, inflationPct = 0): FactorResult {
   if (comparePeriods(period, basePeriod) <= 0) return IDENTITY;
   let factor = 1;
   let estimated = false;
@@ -84,8 +84,24 @@ export function agreementFactor(agreement: SalaryAgreement, basePeriod: Period, 
     if (inRangeExclusiveInclusive(inc.period, basePeriod, period)) {
       factor *= 1 + inc.percent / 100;
       if (inc.status === 'estimated') estimated = true;
-      notes.push(`${pct(inc.percent)} desde ${formatPeriodShort(inc.period)} (${inc.status === 'published' ? 'publicado' : 'estimado'})`);
+      notes.push(`${pct(Math.round(inc.percent * 100) / 100)} desde ${formatPeriodShort(inc.period)} (${inc.status === 'published' ? 'publicado' : 'estimado'})`);
     }
+  }
+  // Convenios atados a la inflación: cada mes sin aumento cargado sube según la inflación estimada.
+  if (agreement.inflationIndexedFrom) {
+    const explicit = new Set(sorted.map((i) => i.period));
+    let months = 0;
+    for (let p = addMonths(basePeriod, 1); comparePeriods(p, period) <= 0; p = addMonths(p, 1)) {
+      if (comparePeriods(p, agreement.inflationIndexedFrom) >= 0 && !explicit.has(p)) {
+        factor *= 1 + inflationPct / 100;
+        months++;
+      }
+    }
+    if (months > 0) {
+      estimated = true;
+      notes.push(`${months} mes(es) con la inflación estimada (${pct(inflationPct)} mensual)`);
+    }
+    return { factor, estimated, notes };
   }
   const fe = agreement.futureEstimate;
   if (fe && fe.percent !== 0 && fe.everyMonths > 0) {

@@ -179,12 +179,30 @@ export interface AgreementIncrease {
   status: IncreaseStatus;
 }
 
+/** Bono o suma no remunerativa de un convenio, en pesos, que se cobra un mes. */
+export interface AgreementBonus {
+  id: string;
+  period: Period;
+  amountCents: Cents;
+  status: IncreaseStatus;
+  label?: string;
+}
+
 export interface SalaryAgreement {
   id: string;
   name: string;
   /** Fuente informada por el usuario (ej. "acuerdo publicado por el sindicato"). */
   source?: string;
+  /** Si viene del catálogo de convenios: sus aumentos y bonos se toman de ahí (y se actualizan solos). */
+  catalogId?: string;
+  /** Sumar los bonos del convenio al sueldo (por defecto sí). */
+  includeBonuses?: boolean;
+  /** Aumentos propios (además de los del catálogo, si lo hay). */
   increases: AgreementIncrease[];
+  /** Bonos propios (además de los del catálogo, si lo hay). */
+  bonuses?: AgreementBonus[];
+  /** Desde este mes el aumento mensual es igual a la inflación (ej. Bancarios). */
+  inflationIndexedFrom?: Period;
   /** Aumento estimado a aplicar después del último aumento cargado. */
   futureEstimate: { percent: number; everyMonths: number } | null;
   isDemo?: boolean;

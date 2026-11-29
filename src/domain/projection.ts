@@ -4,7 +4,8 @@
  */
 import { agreementFactor, FX_CASA_LABEL, fxRateFor, inflationFactor, percentFactor, type FactorResult } from './assumptions';
 import { effectiveInflationPct } from './inflation';
-import { applyFactor, convert, sum } from './money';
+import { bonusesFor, resolveAgreement } from './agreements';
+import { applyFactor, convert, formatMoney, sum } from './money';
 import { addMonths, comparePeriods, diffMonths, formatPeriodShort, periodRange } from './period';
 import type {
   AmountChange, AppData, Cents, Currency, FixedExpense, FxChoice, FxInfo, FxQuote, Income, MonthOverride,
@@ -97,11 +98,23 @@ function incomeValue(data: AppData, income: Income, p: Period, warnings: Set<str
   let f: FactorResult = { factor: 1, estimated: false, notes: [] };
   let rule = income.currency === 'USD' ? 'Fijo en USD' : 'Sin actualización';
   const u = income.update;
+  let bonusCents = 0;
+  let bonusEstimated = false;
+  const bonusNotes: string[] = [];
   if (u.type === 'agreement') {
-    const ag = data.agreements.find((a) => a.id === u.agreementId);
-    if (ag) {
-      f = agreementFactor(ag, base.period, p);
+    const raw = data.agreements.find((a) => a.id === u.agreementId);
+    if (raw) {
+      const ag = resolveAgreement(raw);
+      f = agreementFactor(ag, base.period, p, effectiveInflationPct(data.settings));
       rule = `Aumentos según ${ag.name}`;
+      // Bonos / sumas no remunerativas del convenio (en pesos, solo para ingresos en pesos).
+      if (income.currency === 'ARS') {
+        for (const b of bonusesFor(ag, p)) {
+          bonusCents += b.amountCents;
+          if (b.status === 'estimated') bonusEstimated = true;
+          bonusNotes.push(`+ ${formatMoney(b.amountCents, 'ARS', { decimals: false })} ${b.label ? b.label.toLowerCase() : 'bono'}${b.status === 'estimated' ? ' (estimado)' : ''}`);
+        }
+      }
     } else {
       warnings.add(`El ingreso "${income.name}" usa un convenio que ya no existe; se proyecta sin aumentos.`);
     }
@@ -109,9 +122,9 @@ function incomeValue(data: AppData, income: Income, p: Period, warnings: Set<str
     f = percentFactor(u, base.period, p);
     rule = 'Aumento manual';
   }
-  const cents = applyFactor(base.amountCents, f.factor);
-  const status: ValueStatus = income.kind === 'variable' || f.estimated ? 'estimated' : 'confirmed';
-  const detail = [describeBase(base), ...f.notes].join('; ');
+  const cents = applyFactor(base.amountCents, f.factor) + bonusCents;
+  const status: ValueStatus = income.kind === 'variable' || f.estimated || bonusEstimated ? 'estimated' : 'confirmed';
+  const detail = [describeBase(base), ...f.notes, ...bonusNotes].join('; ');
   return { cents, status, explanation: `${rule}: ${detail}` };
 }
 

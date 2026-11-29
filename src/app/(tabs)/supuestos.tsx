@@ -83,11 +83,11 @@ export default function Supuestos() {
       <Card>
         <Title right={<Button small variant="secondary" title="+ Agregar" onPress={() => router.push('/convenio/nuevo')} />}>Convenios y aumentos salariales</Title>
         <Muted style={{ marginBottom: spacing.sm }}>
-          Todavía no hay conexión automática con sindicatos o fuentes oficiales. Cargá los aumentos publicados de tu convenio y, si querés, una estimación para los meses sin información.
+          Elegí tu convenio desde el ingreso (sueldo → «Convenio / sindicato»): la app aplica los aumentos y bonos publicados de los principales convenios, revisados a fin de cada mes. Si el tuyo no está, cargalo a mano.
         </Muted>
         {data.agreements.length === 0 ? <Muted>No cargaste convenios.</Muted> : data.agreements.map((a) => (
           <ListItem key={a.id} title={a.name} badges={a.isDemo ? <DemoBadge /> : null}
-            subtitle={`${a.increases.filter((i) => i.status === 'published').length} publicado(s) · ${a.increases.filter((i) => i.status === 'estimated').length} estimado(s)${a.futureEstimate ? ` · luego ${formatNumber(a.futureEstimate.percent)}% c/${a.futureEstimate.everyMonths} meses` : ''}`}
+            subtitle={a.catalogId ? `Del catálogo · se actualiza solo${a.includeBonuses === false ? ' · sin bonos' : ''}` : `${a.increases.filter((i) => i.status === 'published').length} publicado(s) · ${a.increases.filter((i) => i.status === 'estimated').length} estimado(s)${a.futureEstimate ? ` · luego ${formatNumber(a.futureEstimate.percent)}% c/${a.futureEstimate.everyMonths} meses` : ''}`}
             right={<Text style={{ color: colors.primary }}>Editar ›</Text>} onPress={() => router.push(`/convenio/${a.id}`)} />
         ))}
       </Card>

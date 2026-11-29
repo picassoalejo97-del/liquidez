@@ -8,6 +8,7 @@ import { addMonths, formatPeriodShort, periodRange } from '../../domain/period';
 import { HORIZON_MONTHS } from '../../domain/projection';
 import type { AgreementIncrease, IncreaseStatus, SalaryAgreement } from '../../domain/types';
 import { useStore } from '../../state/store';
+import { CatalogAgreementView } from '../../ui/CatalogAgreementView';
 import { Banner, Button, Card, Chips, Divider, Field, Muted, PeriodPicker, Row, Screen, StatusBadge, Title } from '../../ui/components';
 import { Errors, FormActions, hasErrors, isNew, requireInt, requireNumber, requireText } from '../../ui/form';
 import { colors, spacing } from '../../ui/theme';
@@ -30,6 +31,7 @@ export default function AgreementForm() {
   const [errors, setErrors] = useState<Errors>({});
 
   if (!isNew(id) && !existing) return <Screen><Banner tone="warning">Este convenio ya no existe.</Banner></Screen>;
+  if (existing?.catalogId) return <CatalogAgreementView agreement={existing} />;
 
   const update = (i: number, patch: Partial<DraftIncrease>) => setIncreases((xs) => xs.map((x, k) => (k === i ? { ...x, ...patch } : x)));
 

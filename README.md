@@ -110,6 +110,21 @@ En Gastos → Cuotas de tarjeta → **"Importar desde resumen (PDF)"**. La carga
   - Por ahora está disponible solo en la **versión web**. En la app de celular se muestra un aviso y la opción de cargar a mano.
 - La lógica de lectura es pura y testeable (`src/domain/statement.ts`). Para actualizar pdf.js: `npm run pdfjs:copy`.
 
+## Convenios colectivos (paritarias)
+
+En el ingreso, con la regla **"Convenio / sindicato"**, se elige el convenio de una lista. La app aplica sola sus aumentos y bonos en el mes que corresponde.
+
+- **Catálogo:** `src/data/convenios.ts`, con 11 convenios: Comercio, UOM rama 17, Bancarios, Sanidad, Camioneros, UOCRA, Gastronómicos, Alimentación, Estatales nacionales (UPCN), Casas particulares y Concesionarias (SMATA).
+  - Cada aumento tiene su mes, su porcentaje y su estado: *publicado*, o *estimado* si las fuentes no coinciden o el dato es de una sola fuente.
+  - Cada convenio cita sus fuentes. No se carga ningún dato sin fuente.
+- **Bonos y sumas no remunerativas:** se suman aparte del sueldo, en su mes. El usuario carga el sueldo **sin** esas sumas. Se pueden desactivar por convenio, por ejemplo si la categoría o la jornada cobra otro monto.
+- **Aumentos no acumulativos** (por ejemplo "1,9% sobre la escala de septiembre"): se guarda el equivalente acumulativo exacto.
+- **Convenios atados a la inflación** (Bancarios): desde `inflationIndexedFrom`, cada mes sube según la inflación; para el futuro se usa la inflación estimada.
+- **Aumentos propios:** el usuario puede sumar una estimación para después del último aumento publicado. Si su convenio no está en la lista, lo carga a mano como antes.
+- **Encargados de edificio (SUTERH)** no está en la lista: el acuerdo vigente se expresa en montos por categoría, sin porcentajes.
+- **Revisión mensual:** una tarea programada corre a fin de cada mes. Busca acuerdos nuevos en las fuentes, actualiza `src/data/convenios.ts` en una rama, corre las pruebas y avisa. Los cambios se publican cuando el dueño los aprueba.
+- **Publicar:** `npm run deploy:web`. Compila la versión web y la sube a Vercel; requiere `EXPO_PUBLIC_SUPABASE_*` y un token de Vercel (en la nube, lo agrega el proxy del entorno).
+
 ## Período que se muestra
 
 - Inicio y Proyección muestran el mismo rango de meses, con un selector **Desde / Hasta**.

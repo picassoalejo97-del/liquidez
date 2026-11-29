@@ -4,10 +4,12 @@ import { Switch, Text } from 'react-native';
 import { newId } from '../../domain/factory';
 import { centsToInput, numberToInput } from '../../domain/money';
 import { addMonths } from '../../domain/period';
-import type { Currency, FxChoice, Income, IncomeUpdateRule } from '../../domain/types';
+import type { Currency, FxChoice, Income, IncomeUpdateRule, SalaryAgreement } from '../../domain/types';
+import { findCatalogAgreement } from '../../data/convenios';
+import { AgreementPicker, keyForAgreement, type AgreementKey } from '../../ui/AgreementPicker';
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { useStore } from '../../state/store';
-import { Banner, Button, Card, Chips, Field, Muted, PeriodPicker, Row, Screen, Title } from '../../ui/components';
+import { Banner, Card, Chips, Field, Muted, PeriodPicker, Row, Screen, Title } from '../../ui/components';
 import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireInt, requireNumber, requireText } from '../../ui/form';
 import { CURRENCY_OPTIONS } from '../../ui/labels';
 import { MonthlyAdjustments } from '../../ui/MonthlyAdjustments';
@@ -30,8 +32,8 @@ export default function IncomeForm() {
   const [end, setEnd] = useState(existing?.endPeriod);
   const [fx, setFx] = useState<FxChoice>(existing?.fx ?? data.settings.displayFx);
   const [rule, setRule] = useState<RuleType>(existing?.update.type ?? 'none');
-  const [agreementId, setAgreementId] = useState(
-    existing?.update.type === 'agreement' ? existing.update.agreementId : data.agreements[0]?.id ?? '',
+  const [agreementKey, setAgreementKey] = useState<AgreementKey>(
+    keyForAgreement(existing?.update.type === 'agreement' ? data.agreements.find((a) => a.id === (existing.update as { agreementId: string }).agreementId) : undefined),
   );
   const pr = existing?.update.type === 'percent' ? existing.update : undefined;
   const [pct, setPct] = useState(pr ? numberToInput(pr.percent) : '');
@@ -54,6 +56,7 @@ export default function IncomeForm() {
 
   const save = () => {
     const e: Errors = {};
+    let newAgreement: SalaryAgreement | null = null;
     const item: Income = {
       id: existing?.id ?? newId('inc'),
       name: requireText(name, e, 'name'),
@@ -73,13 +76,26 @@ export default function IncomeForm() {
     };
     if (end && end < start) e.end = 'La fecha de fin no puede ser anterior al inicio.';
     if (effectiveRule === 'agreement') {
-      if (!agreementId) e.agreement = 'Elegí o creá un convenio.';
+      let agreementId = '';
+      if (agreementKey.startsWith('own:')) agreementId = agreementKey.slice(4);
+      else if (agreementKey.startsWith('cat:')) {
+        const catalogId = agreementKey.slice(4);
+        const mine = data.agreements.find((a) => a.catalogId === catalogId);
+        if (mine) agreementId = mine.id;
+        else {
+          const cat = findCatalogAgreement(catalogId);
+          agreementId = newId('agr');
+          newAgreement = { id: agreementId, name: cat?.name ?? catalogId, catalogId, includeBonuses: true, increases: [], futureEstimate: null };
+        }
+      }
+      if (!agreementId) e.agreement = 'Elegí tu convenio de la lista o cargalo a mano.';
       item.update = { type: 'agreement', agreementId };
     } else if (effectiveRule === 'percent') {
       item.update = { type: 'percent', percent: requireNumber(pct, e, 'pct', -100, 1000), everyMonths: requireInt(every, e, 'every', 1, 24), firstPeriod };
     }
     setErrors(e);
     if (hasErrors(e)) return;
+    if (newAgreement) upsert('agreements', newAgreement);
     upsert('incomes', item);
     router.back();
   };
@@ -125,15 +141,7 @@ export default function IncomeForm() {
           />
         ) : null}
         {effectiveRule === 'agreement' ? (
-          data.agreements.length ? (
-            <Chips label="Convenio" value={agreementId} onChange={setAgreementId} options={data.agreements.map((a) => ({ value: a.id, label: a.name }))}
-              hint={errors.agreement ?? 'Se aplican los aumentos publicados y, después, los estimados (marcados como tales).'} />
-          ) : (
-            <>
-              <Muted>Todavía no cargaste ningún convenio.</Muted>
-              <Button small variant="secondary" title="Crear convenio" onPress={() => router.push('/convenio/nuevo')} />
-            </>
-          )
+          <AgreementPicker value={agreementKey} onChange={setAgreementKey} own={data.agreements} error={errors.agreement} startPeriod={start} />
         ) : null}
         {effectiveRule === 'percent' ? (
           <>
