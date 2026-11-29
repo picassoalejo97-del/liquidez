@@ -254,12 +254,22 @@ export interface MonthTotals {
   expenseByStatus: StatusBreakdown;
 }
 
+/** Ingreso de este mes cuyo día de cobro ya pasó: ya está en los saldos y no se proyecta. */
+export interface CollectedIncome {
+  itemId: string;
+  name: string;
+  payDay: number;
+  currency: Currency;
+}
+
 export interface MonthProjection {
   period: Period;
   index: number;
   displayFx: FxInfo | null;
   lines: ProjectionLine[];
   totals: Record<Currency, MonthTotals>;
+  /** Solo en el mes en curso: ingresos que ya se cobraron. */
+  collected: CollectedIncome[];
 }
 
 export interface Projection {

@@ -246,7 +246,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
 
   const value = useMemo<StoreValue>(() => ({
     status, error, syncStatus, syncError, firstRun, data, startPeriod,
-    projection: projectLiquidity(data, startPeriod),
+    projection: projectLiquidity(data, startPeriod, undefined, new Date().getDate()),
     hasDemo: hasDemoData(data),
     upsert: (collection, item) =>
       commit((d) => {

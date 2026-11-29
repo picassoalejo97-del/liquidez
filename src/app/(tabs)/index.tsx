@@ -95,6 +95,11 @@ export default function Dashboard() {
         <Row><Text style={{ color: colors.text }}>Gastos comprometidos</Text><Money cents={t.expense} currency={cur} style={{ color: colors.expense }} /></Row>
         <StatusBreakdownView breakdown={t.expenseByStatus} currency={cur} />
         <Divider />
+        {month.collected.length ? (
+          <Muted style={{ fontSize: 12, marginTop: 4 }}>
+            Ya cobrado (no se cuenta): {month.collected.map((c) => `${c.name} (día ${c.payDay})`).join(', ')}.
+          </Muted>
+        ) : null}
         <Row><Text style={{ color: colors.text, fontWeight: '700' }}>Resultado del mes</Text><Money cents={t.result} currency={cur} colored sign style={{ fontSize: 18 }} /></Row>
         {t.balance !== null ? (
           <Row style={{ marginTop: 6 }}><Text style={{ color: colors.text }}>Saldo estimado al cierre</Text><Money cents={t.balance} currency={cur} colored /></Row>

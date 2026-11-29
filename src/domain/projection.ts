@@ -4,7 +4,7 @@
  */
 import { agreementFactor, FX_CASA_LABEL, fxChoiceLabel, fxRateFor, inflationFactor, percentFactor, type FactorResult } from './assumptions';
 import { applyFactor, convert, formatNumber, sum } from './money';
-import { comparePeriods, diffMonths, formatPeriodShort, periodRange } from './period';
+import { addMonths, comparePeriods, diffMonths, formatPeriodShort, periodRange } from './period';
 import type {
   AmountChange, AppData, Cents, Currency, FixedExpense, FxChoice, FxInfo, FxQuote, Income, MonthOverride,
   MonthProjection, MonthTotals, Period, Projection, ProjectionLine, StatusBreakdown, ValueStatus,
@@ -23,9 +23,32 @@ export function findQuote(data: AppData, choice: FxChoice): FxQuote | undefined 
 }
 
 /** Cotización de una elección en un mes (null si no hay datos de esa cotización). */
-export function fxFor(data: AppData, choice: FxChoice, period: Period, start: Period): FxInfo | null {
+/**
+ * Cotización de una elección en un mes. `anchor` es el mes al que se le aplica la
+ * cotización de hoy; desde ahí se suma la variación mensual estimada.
+ */
+export function fxFor(data: AppData, choice: FxChoice, period: Period, anchor: Period): FxInfo | null {
   const q = findQuote(data, choice);
-  return q ? fxRateFor(q, choice.side, period, start) : null;
+  return q ? fxRateFor(q, choice.side, period, anchor) : null;
+}
+
+/**
+ * ¿El cobro de este mes ya pasó? Es así cuando el ingreso se cobra en el mes en
+ * curso y su día de cobro es anterior a hoy.
+ */
+export function collectedThisMonth(inc: Income, startPeriod: Period, todayDay?: number): boolean {
+  if (todayDay === undefined || inc.payDay === undefined) return false;
+  const occursNow = inc.frequency === 'once' ? inc.startPeriod === startPeriod : inWindow(startPeriod, inc.startPeriod, inc.endPeriod);
+  return occursNow && todayDay > inc.payDay;
+}
+
+/**
+ * Mes desde el que se aplica la cotización de hoy a un ingreso: el del próximo
+ * cobro. Si el de este mes ya se cobró, la cotización de hoy corresponde al mes
+ * que viene, y la proyección arranca desde ahí.
+ */
+export function incomeFxAnchor(inc: Income, startPeriod: Period, todayDay?: number): Period {
+  return collectedThisMonth(inc, startPeriod, todayDay) ? addMonths(startPeriod, 1) : startPeriod;
 }
 
 function inWindow(p: Period, start?: Period, end?: Period): boolean {
@@ -66,7 +89,7 @@ function describeBase(base: { period: Period; fromChange: boolean }): string {
   return base.fromChange ? `importe vigente desde ${formatPeriodShort(base.period)}` : 'importe cargado';
 }
 
-function incomeValue(data: AppData, income: Income, p: Period, start: Period, warnings: Set<string>): NativeValue {
+function incomeValue(data: AppData, income: Income, p: Period, fxAnchor: Period, warnings: Set<string>): NativeValue {
   const ov = income.overrides[p];
   if (ov) return overrideValue(ov);
   const base = baseAmountAt(income, p);
@@ -86,8 +109,8 @@ function incomeValue(data: AppData, income: Income, p: Period, start: Period, wa
     rule = 'Aumento manual';
   } else if (u.type === 'fx') {
     const choice = income.fx ?? data.settings.displayFx;
-    const from = fxFor(data, choice, comparePeriods(base.period, start) < 0 ? start : base.period, start);
-    const to = fxFor(data, choice, p, start);
+    const from = fxFor(data, choice, comparePeriods(base.period, fxAnchor) < 0 ? fxAnchor : base.period, fxAnchor);
+    const to = fxFor(data, choice, p, fxAnchor);
     if (from && to) {
       const ref = { name: fxChoiceLabel(choice) };
       if (from.rate > 0) {
@@ -158,7 +181,12 @@ export function computeInitialBalance(data: AppData, start: Period): Record<Curr
   return out;
 }
 
-export function projectLiquidity(data: AppData, startPeriod: Period, monthsCount = HORIZON_MONTHS): Projection {
+/**
+ * @param todayDay día del mes de hoy. Si se pasa, los ingresos de este mes cuyo día
+ * de cobro ya pasó se consideran cobrados: no se proyectan (ya están en los saldos)
+ * y la cotización de hoy se aplica a su próximo cobro.
+ */
+export function projectLiquidity(data: AppData, startPeriod: Period, monthsCount = HORIZON_MONTHS, todayDay?: number): Projection {
   const warnings = new Set<string>();
   const displayChoice = data.settings.displayFx;
   if (!fxFor(data, displayChoice, startPeriod, startPeriod)) {
@@ -170,16 +198,24 @@ export function projectLiquidity(data: AppData, startPeriod: Period, monthsCount
   const months: MonthProjection[] = periodRange(startPeriod, monthsCount).map((p, index) => {
     const displayFx = fxFor(data, displayChoice, p, startPeriod);
     const lines: ProjectionLine[] = [];
+    const collected: MonthProjection['collected'] = [];
 
     for (const inc of data.incomes) {
       const occurs = inc.frequency === 'once' ? inc.startPeriod === p : inWindow(p, inc.startPeriod, inc.endPeriod);
       if (!occurs) continue;
-      const v = incomeValue(data, inc, p, startPeriod, warnings);
+      const anchor = incomeFxAnchor(inc, startPeriod, todayDay);
+      // Ya cobrado este mes: no se proyecta (salvo que se haya cargado a mano el importe de este mes).
+      if (p === startPeriod && anchor !== startPeriod && !inc.overrides[p]) {
+        collected.push({ itemId: inc.id, name: inc.name, payDay: inc.payDay!, currency: inc.currency });
+        continue;
+      }
+      const v = incomeValue(data, inc, p, anchor, warnings);
       if (v.cents === 0) continue;
       let fx = displayFx;
-      if (inc.currency === 'USD' && inc.fx) {
-        fx = fxFor(data, inc.fx, p, startPeriod);
-        if (!fx) warnings.add(`No hay datos de la cotización ${FX_CASA_LABEL[inc.fx.casa]} para convertir "${inc.name}".`);
+      if (inc.currency === 'USD') {
+        const choice = inc.fx ?? displayChoice;
+        fx = fxFor(data, choice, p, anchor);
+        if (!fx) warnings.add(`No hay datos de la cotización ${FX_CASA_LABEL[choice.casa]} para convertir "${inc.name}".`);
       }
       lines.push(buildLine(
         { itemId: inc.id, itemType: 'income', name: inc.name, direction: 'in', originalCents: v.cents, currency: inc.currency, explanation: v.explanation, isDemo: inc.isDemo },
@@ -264,7 +300,7 @@ export function projectLiquidity(data: AppData, startPeriod: Period, monthsCount
       totals[c] = { income, expense, result, balance, incomeByStatus, expenseByStatus };
     }
 
-    return { period: p, index, displayFx, lines, totals };
+    return { period: p, index, displayFx, lines, totals, collected };
   });
 
   return {

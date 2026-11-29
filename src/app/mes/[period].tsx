@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import { formatMoney, formatNumber } from '../../domain/money';
 import { capitalize, formatPeriodLong } from '../../domain/period';
 import type { ProjectionLine } from '../../domain/types';
@@ -69,7 +69,16 @@ export default function MonthDetail() {
       </Card>
       <Card>
         <Title>Ingresos</Title>
-        {incomes.length ? incomes.map(renderLine) : <Muted>Sin ingresos este mes.</Muted>}
+        {incomes.length ? incomes.map(renderLine) : month.collected.length ? null : <Muted>Sin ingresos este mes.</Muted>}
+        {month.collected.length ? (
+          <View style={{ marginTop: incomes.length ? 8 : 0 }}>
+            <Text style={{ fontWeight: '600', color: colors.text }}>Ya cobrado este mes</Text>
+            {month.collected.map((c) => (
+              <ListItem key={c.itemId} title={c.name} subtitle={`Se cobró el día ${c.payDay}. Ya está en tus saldos: no se proyecta.`}
+                badges={<StatusBadge status="real" />} onPress={() => router.push(`/ingreso/${c.itemId}`)} />
+            ))}
+          </View>
+        ) : null}
       </Card>
       <Card>
         <Title>Gastos y compromisos</Title>

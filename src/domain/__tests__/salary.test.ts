@@ -18,7 +18,7 @@ function data(incomes: Income[]) {
 describe('próximo cobro en dólares', () => {
   test('se convierte con la cotización de hoy del dólar y valor elegidos', () => {
     const d = data([income({ payDay: 30 })]);
-    const [n] = nextUsdPayments(d, projectLiquidity(d, '2026-11'), new Date(2026, 10, 29));
+    const [n] = nextUsdPayments(d, projectLiquidity(d, '2026-11', 12, 29), new Date(2026, 10, 29));
     expect(n.period).toBe('2026-11');
     expect(n.fx?.rate).toBe(1600);
     expect(n.arsCents).toBe(800 * 1600 * 100);
@@ -26,7 +26,7 @@ describe('próximo cobro en dólares', () => {
 
   test('si el día de cobro ya pasó, es el mes que viene, pero igual con la cotización de hoy', () => {
     const d = data([income({ payDay: 5, fx: { casa: 'bolsa', side: 'avg' } })]);
-    const [n] = nextUsdPayments(d, projectLiquidity(d, '2026-11'), new Date(2026, 10, 29));
+    const [n] = nextUsdPayments(d, projectLiquidity(d, '2026-11', 12, 29), new Date(2026, 10, 29));
     expect(n.period).toBe('2026-12');
     expect(n.fx?.rate).toBe(1650); // no 1650 × 1,05: el próximo sueldo usa el valor de hoy
     expect(n.arsCents).toBe(800 * 1650 * 100);
@@ -34,7 +34,7 @@ describe('próximo cobro en dólares', () => {
 
   test('ingresos en pesos no aparecen; sin datos del dólar no se inventa el valor', () => {
     const d = data([income({ id: 'a', currency: 'ARS' }), income({ id: 'b', fx: { casa: 'cripto', side: 'sell' } })]);
-    const out = nextUsdPayments(d, projectLiquidity(d, '2026-11'), new Date(2026, 10, 29));
+    const out = nextUsdPayments(d, projectLiquidity(d, '2026-11', 12, 29), new Date(2026, 10, 29));
     expect(out.map((x) => x.income.id)).toEqual(['b']);
     expect(out[0].arsCents).toBeNull();
   });

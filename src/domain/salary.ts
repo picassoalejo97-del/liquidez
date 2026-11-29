@@ -25,7 +25,6 @@ export interface NextUsdPayment {
  */
 export function nextUsdPayments(data: AppData, projection: Projection, today: Date): NextUsdPayment[] {
   const thisPeriod = periodFromDate(today);
-  const start = projection.startPeriod;
   const out: NextUsdPayment[] = [];
   for (const income of data.incomes) {
     if (income.currency !== 'USD') continue;
@@ -35,7 +34,8 @@ export function nextUsdPayments(data: AppData, projection: Projection, today: Da
     if (!month) continue;
     const line = month.lines.find((l) => l.itemId === income.id)!;
     const choice = income.fx ?? data.settings.displayFx;
-    const fx = fxFor(data, choice, start, start);
+    // La proyección aplica la cotización de hoy al próximo cobro: se usa esa misma.
+    const fx = line.fx ?? fxFor(data, choice, month.period, month.period);
     out.push({
       income, period: month.period, payDay: income.payDay, usdCents: line.originalCents, choice, fx,
       arsCents: fx ? convert(line.originalCents, 'USD', 'ARS', fx.rate) : null,

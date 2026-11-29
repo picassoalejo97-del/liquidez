@@ -68,7 +68,8 @@ export default function IncomeForm() {
       currency,
       amountCents: requireCents(amount, e, 'amount'),
       frequency,
-      payDay: optionalInt(payDay, e, 'payDay', 1, 31),
+      // En los mensuales el día es obligatorio: indica si el cobro de este mes ya pasó.
+      payDay: frequency === 'monthly' ? requireInt(payDay, e, 'payDay', 1, 31) : optionalInt(payDay, e, 'payDay', 1, 31),
       startPeriod: start,
       endPeriod: frequency === 'monthly' ? end : undefined,
       fx: currency === 'USD' || effectiveRule === 'fx' ? fx : undefined,
@@ -118,7 +119,11 @@ export default function IncomeForm() {
             {end ? <PeriodPicker label="Último mes de cobro" value={end} onChange={setEnd} hint={errors.end} /> : null}
           </>
         ) : null}
-        <Field label="Día estimado de cobro (opcional)" value={payDay} onChangeText={setPayDay} keyboardType="number-pad" placeholder="Ej: 5" error={errors.payDay} />
+        <Field
+          label={frequency === 'monthly' ? 'Día de cobro' : 'Día de cobro (opcional)'}
+          value={payDay} onChangeText={setPayDay} keyboardType="number-pad" placeholder="Ej: 5" error={errors.payDay}
+          hint={frequency === 'monthly' ? 'Si el día de cobro de este mes ya pasó, ese sueldo se toma como cobrado y la proyección arranca en el próximo.' : undefined}
+        />
       </Card>
 
       <Card>
