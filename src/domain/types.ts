@@ -161,10 +161,28 @@ export interface FxQuote {
   quotedAt?: string;
   /** Momento en que la app consultó la fuente (ISO). */
   fetchedAt?: string;
-  /** Variación mensual estimada (%) para proyectar meses futuros. */
+  /** Variación mensual cargada a mano (%), usada cuando changeMode es 'manual' o no hay tendencia. */
   monthlyChangePct: number;
+  /** Cómo se proyectan los meses futuros. Sin definir = 'trend'. */
+  changeMode?: 'trend' | 'manual';
+  /** Tendencia histórica calculada a partir de ArgentinaDatos, por ventana de meses. */
+  trends?: Partial<Record<TrendWindow, FxTrend>>;
+  /** Momento (ISO) en que se calculó la tendencia. */
+  trendsComputedAt?: string;
   /** Cotizaciones cargadas a mano por mes. La proyección continúa desde la última. */
   overrides: Record<Period, FxPair>;
+}
+
+/** Ventanas de la tendencia histórica, en meses. */
+export type TrendWindow = 3 | 6 | 12;
+
+/** Variación mensual promedio compuesta entre dos fechas (sobre el promedio de compra y venta). */
+export interface FxTrend {
+  monthlyPct: number;
+  fromDate: string;
+  fromValue: number;
+  toDate: string;
+  toValue: number;
 }
 
 export type IncreaseStatus = 'published' | 'estimated';
@@ -194,6 +212,8 @@ export interface Settings {
   displayFx: FxChoice;
   /** Inflación mensual estimada (%) para gastos con "evolución estimada". */
   inflationMonthlyPct: number;
+  /** Ventana de la tendencia histórica del dólar. Sin definir = 6 meses. */
+  fxTrendMonths?: TrendWindow;
 }
 
 export interface AppData {

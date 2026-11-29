@@ -3,7 +3,7 @@ import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { formatNumber, formatPlain } from '../../domain/money';
 import { formatPeriodShort } from '../../domain/period';
-import { fxChoiceLabel } from '../../domain/assumptions';
+import { DEFAULT_TREND_WINDOW, effectiveChange, fxChoiceLabel } from '../../domain/assumptions';
 import { findQuote, fxFor } from '../../domain/projection';
 import { useStore } from '../../state/store';
 import { CurrencyToggle } from '../../ui/CurrencyToggle';
@@ -66,7 +66,7 @@ export default function Proyeccion() {
         <View style={{ gap: 6 }}>
           <Text style={{ color: colors.text }}>
             Cotización para convertir: <Text style={{ fontWeight: '700' }}>{fxChoiceLabel(data.settings.displayFx)}</Text>
-            {today ? ` · hoy $${formatNumber(today.rate)}` : ' · sin datos'}{ref ? ` · variación estimada ${formatNumber(ref.monthlyChangePct)}% mensual` : ''}
+            {today ? ` · hoy $${formatNumber(today.rate)}` : ' · sin datos'}{ref ? (() => { const w = data.settings.fxTrendMonths ?? DEFAULT_TREND_WINDOW; const e = effectiveChange(ref, w); return ` · se proyecta ${formatNumber(e.pct)}% mensual ${e.fromTrend ? `(tendencia ${w} meses)` : '(a mano)'}`; })() : ''}
             {ref && Object.keys(ref.overrides).length ? ` · ${Object.keys(ref.overrides).length} mes(es) cargados a mano` : ''}
           </Text>
           <Text style={{ color: colors.text }}>Inflación estimada para gastos: {formatNumber(data.settings.inflationMonthlyPct)}% mensual</Text>

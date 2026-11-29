@@ -4,7 +4,7 @@
  */
 import { addMonths, comparePeriods, diffMonths, formatPeriodShort } from './period';
 import { formatNumber } from './money';
-import type { FxCasa, FxChoice, FxInfo, FxPair, FxQuote, FxSide, FxSource, Period, PercentRule, SalaryAgreement } from './types';
+import type { FxCasa, FxChoice, FxInfo, FxPair, FxQuote, FxSide, FxSource, Period, PercentRule, SalaryAgreement, TrendWindow } from './types';
 
 /** Las cotizaciones se redondean a 2 decimales para que la tasa mostrada sea la aplicada. */
 function roundRate(r: number): number {
@@ -32,7 +32,19 @@ export function pickSide(pair: FxPair, side: FxSide): number {
  * (dentro del horizonte), se parte del último; si no, de la cotización de hoy.
  * Desde ahí se aplica la variación mensual estimada.
  */
-export function quotePairFor(q: FxQuote, period: Period, startPeriod: Period): { pair: FxPair; source: FxSource } | null {
+export const TREND_WINDOWS: TrendWindow[] = [3, 6, 12];
+export const DEFAULT_TREND_WINDOW: TrendWindow = 6;
+
+/** Variación mensual que se usa para proyectar una cotización y de dónde sale. */
+export function effectiveChange(q: FxQuote, window: TrendWindow = DEFAULT_TREND_WINDOW): { pct: number; fromTrend: boolean } {
+  const t = q.trends?.[window];
+  if ((q.changeMode ?? 'trend') === 'trend' && t) return { pct: t.monthlyPct, fromTrend: true };
+  return { pct: q.monthlyChangePct, fromTrend: false };
+}
+
+export function quotePairFor(
+  q: FxQuote, period: Period, startPeriod: Period, changePct: number = q.monthlyChangePct,
+): { pair: FxPair; source: FxSource } | null {
   let anchorPeriod = startPeriod;
   let anchor: FxPair | null = q.current && q.current.compra > 0 && q.current.venta > 0 ? q.current : null;
   let byOverride = false;
@@ -46,14 +58,14 @@ export function quotePairFor(q: FxQuote, period: Period, startPeriod: Period): {
   }
   if (!anchor) return null;
   const n = Math.max(0, diffMonths(anchorPeriod, period));
-  const g = Math.pow(1 + q.monthlyChangePct / 100, n);
+  const g = Math.pow(1 + changePct / 100, n);
   const source: FxSource = n === 0 ? (byOverride ? 'manual' : 'current') : 'projected';
   return { pair: { compra: roundRate(anchor.compra * g), venta: roundRate(anchor.venta * g) }, source };
 }
 
 /** Cotización (pesos por dólar) que corresponde a una elección en un mes. */
-export function fxRateFor(q: FxQuote, side: FxSide, period: Period, startPeriod: Period): FxInfo | null {
-  const r = quotePairFor(q, period, startPeriod);
+export function fxRateFor(q: FxQuote, side: FxSide, period: Period, startPeriod: Period, changePct?: number): FxInfo | null {
+  const r = quotePairFor(q, period, startPeriod, changePct);
   if (!r) return null;
   return { casa: q.casa, side, referenceName: fxChoiceLabel({ casa: q.casa, side }), rate: pickSide(r.pair, side), source: r.source };
 }

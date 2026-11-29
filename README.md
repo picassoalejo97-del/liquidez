@@ -147,7 +147,12 @@ La interfaz, la persistencia y la lógica de cálculo están separadas. Las pant
   - La app ofrece solo cuatro cotizaciones: **Oficial, Blue, MEP y Cripto**. El usuario no las crea.
   - Para cada ingreso en USD, y para la conversión general, se elige la cotización y el valor: **compra, promedio entre compra y venta, o venta**.
   - Se consultan al abrir la app y al volver a ella, como mucho cada 15 minutos, además del botón "Actualizar".
-  - Los meses futuros se proyectan con una variación mensual estimada por cotización, que se aplica igual a compra y venta. Se pueden fijar a mano compra y venta de cualquier mes.
+  - Se consultan todos los días: al abrir la app y al volver a ella. Los fines de semana y feriados la fuente devuelve el último valor hábil.
+- **Tendencia histórica:** los meses futuros de cada dólar se proyectan con su propia tendencia, calculada con el historial de **ArgentinaDatos** (https://api.argentinadatos.com/v1/cotizaciones/dolares/{casa}/{AAAA}/{MM}/{DD}), un servicio público y gratuito.
+  - Es la variación mensual promedio compuesta del promedio entre compra y venta, en los últimos 3, 6 o 12 meses. Se elige en Supuestos; por defecto son 6 meses.
+  - Se recalcula una vez por día. Si la fuente falla, se usa la última tendencia calculada.
+  - Para cada dólar se puede pasar a "Porcentaje a mano". También se pueden fijar compra y venta de cualquier mes; los meses siguientes se proyectan desde ahí.
+  - Es una estimación basada en el pasado: no anticipa cambios bruscos de la política cambiaria, y se muestra siempre como *estimado*.
   - Si DolarApi no responde, se usa el último valor guardado. Si nunca se pudo obtener, se puede cargar a mano el valor de hoy.
   - Los datos guardados con la versión anterior (cotizaciones creadas por el usuario) se migran solos: cada una se asigna a Oficial, Blue, MEP o Cripto según su nombre, con valor "venta".
 - **Aumentos salariales por convenio o sindicato:** el usuario carga los aumentos publicados (con su fuente, opcional) y los estimados. No hay conexión con sindicatos ni con fuentes oficiales.
