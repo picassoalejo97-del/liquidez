@@ -4,7 +4,8 @@ import { Switch, Text } from 'react-native';
 import { newId } from '../../domain/factory';
 import { centsToInput, formatNumber, numberToInput } from '../../domain/money';
 import { addMonths } from '../../domain/period';
-import type { Currency, ExpenseFrequency, ExpenseUpdateRule, FixedExpense } from '../../domain/types';
+import type { Currency, ExpenseFrequency, ExpenseUpdateRule, FixedExpense, FxChoice } from '../../domain/types';
+import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { useStore } from '../../state/store';
 import { Banner, Card, Chips, Field, Muted, PeriodPicker, Row, Screen, Title } from '../../ui/components';
 import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireInt, requireNumber, requireText } from '../../ui/form';
@@ -22,6 +23,7 @@ export default function FixedExpenseForm() {
   const [name, setName] = useState(existing?.name ?? '');
   const [category, setCategory] = useState(existing?.category ?? 'Vivienda');
   const [currency, setCurrency] = useState<Currency>(existing?.currency ?? 'ARS');
+  const [fx, setFx] = useState<FxChoice>(existing?.fx ?? data.settings.displayFx);
   const [amount, setAmount] = useState(existing ? centsToInput(existing.amountCents) : '');
   const [frequency, setFrequency] = useState<ExpenseFrequency>(existing?.frequency ?? 'monthly');
   const [dueDay, setDueDay] = useState(existing?.dueDay ? String(existing.dueDay) : '');
@@ -48,6 +50,7 @@ export default function FixedExpenseForm() {
       name: requireText(name, e, 'name'),
       category,
       currency,
+      fx: currency === 'USD' ? fx : undefined,
       amountCents: requireCents(amount, e, 'amount'),
       frequency,
       dueDay: optionalInt(dueDay, e, 'dueDay', 1, 31),
@@ -71,6 +74,10 @@ export default function FixedExpenseForm() {
         <Field label="Nombre" value={name} onChangeText={setName} placeholder="Ej: Alquiler, internet" error={errors.name} />
         <Chips label="Categoría" value={category} onChange={setCategory} options={CATEGORIES.map((c) => ({ value: c, label: c }))} />
         <Chips label="Moneda" value={currency} onChange={setCurrency} options={CURRENCY_OPTIONS} />
+        {currency === 'USD' ? (
+          <FxChoicePicker label="¿Con qué dólar se paga?" value={fx} onChange={setFx}
+            hint="Se pasa a pesos con la cotización actualizada de este dólar." />
+        ) : null}
         <Field label={`Importe (${currency})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" error={errors.amount} />
         <Chips label="Frecuencia" value={frequency} onChange={setFrequency}
           options={(Object.keys(EXPENSE_FREQ_LABEL) as ExpenseFrequency[]).map((f) => ({ value: f, label: EXPENSE_FREQ_LABEL[f] }))} />

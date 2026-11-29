@@ -65,7 +65,7 @@ export default function Supuestos() {
         {data.fxQuotes.map((q) => (
           <ListItem key={q.casa} title={`Dólar ${FX_CASA_LABEL[q.casa]}`}
             subtitle={q.current
-              ? `Compra $ ${formatNumber(q.current.compra)} · Venta $ ${formatNumber(q.current.venta)} · ${q.source === 'api' ? `al ${formatQuoteDate(q.quotedAt)}` : 'cargado a mano'}${q.monthlyChangePct ? ` · +${formatNumber(q.monthlyChangePct)}% mensual estimado` : ''}`
+              ? `Compra $ ${formatNumber(q.current.compra)} · Venta $ ${formatNumber(q.current.venta)} · ${q.source === 'api' ? `al ${formatQuoteDate(q.quotedAt)}` : 'cargado a mano'}`
               : 'Sin datos todavía'}
             right={<Text style={{ color: colors.primary }}>Ver ›</Text>} onPress={() => router.push(`/cotizacion/${q.casa}`)} />
         ))}

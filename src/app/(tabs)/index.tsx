@@ -12,7 +12,7 @@ import { StatusBreakdownView } from '../../ui/StatusBreakdownView';
 import { UsdSalaryCard } from '../../ui/UsdSalaryCard';
 import { colors, spacing } from '../../ui/theme';
 
-const FX_SOURCE_LABEL = { current: 'actual', manual: 'cargada a mano', projected: 'estimada' } as const;
+const FX_SOURCE_LABEL = { current: 'hoy', manual: 'cargada a mano', projected: 'valor de hoy' } as const;
 
 export default function Dashboard() {
   const { data, projection, firstRun, hasDemo, loadDemo, clearDemo, startEmpty } = useStore();

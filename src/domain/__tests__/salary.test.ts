@@ -10,7 +10,7 @@ const income = (p: Partial<Income>): Income => ({
 
 function data(incomes: Income[]) {
   const d = emptyData();
-  d.fxQuotes = d.fxQuotes.map((q) => (q.casa === 'bolsa' ? { ...q, current: { compra: 1600, venta: 1700 }, source: 'api', monthlyChangePct: 5 } : q));
+  d.fxQuotes = d.fxQuotes.map((q) => (q.casa === 'bolsa' ? { ...q, current: { compra: 1600, venta: 1700 }, source: 'api' as const } : q));
   d.incomes = incomes;
   return d;
 }
@@ -28,7 +28,7 @@ describe('próximo cobro en dólares', () => {
     const d = data([income({ payDay: 5, fx: { casa: 'bolsa', side: 'avg' } })]);
     const [n] = nextUsdPayments(d, projectLiquidity(d, '2026-11', 12, 29), new Date(2026, 10, 29));
     expect(n.period).toBe('2026-12');
-    expect(n.fx?.rate).toBe(1650); // no 1650 × 1,05: el próximo sueldo usa el valor de hoy
+    expect(n.fx?.rate).toBe(1650); // el próximo sueldo usa el valor de hoy
     expect(n.arsCents).toBe(800 * 1650 * 100);
   });
 

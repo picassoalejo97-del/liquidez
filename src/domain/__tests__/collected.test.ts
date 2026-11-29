@@ -11,7 +11,7 @@ const income = (p: Partial<Income>): Income => ({
 
 function data(incomes: Income[], extra: Partial<AppData> = {}): AppData {
   const d = emptyData();
-  d.fxQuotes = d.fxQuotes.map((q) => (q.casa === 'bolsa' ? { ...q, current: { compra: 1600, venta: 1700 }, source: 'api', monthlyChangePct: 10 } : q));
+  d.fxQuotes = d.fxQuotes.map((q) => (q.casa === 'bolsa' ? { ...q, current: { compra: 1600, venta: 1700 }, source: 'api' as const } : q));
   d.incomes = incomes;
   return { ...d, ...extra };
 }
@@ -28,14 +28,18 @@ describe('sueldo ya cobrado este mes', () => {
     expect(dic.amounts.ARS).toBe(1000 * 1600 * 100);
     expect(dic.status.ARS).toBe('confirmed');
     const ene = proj.months[2].lines[0];
-    expect(ene.fx).toMatchObject({ rate: 1760, source: 'projected' }); // +10% manual
+    expect(ene.fx).toMatchObject({ rate: 1600, source: 'projected' }); // mismo valor de hoy
     expect(ene.status.ARS).toBe('estimated');
+    // con simulación de +10%: enero = hoy × 1,10 (diciembre sigue con el valor de hoy)
+    const sim = projectLiquidity(d, NOV, 12, 29, 10);
+    expect(sim.months[1].lines[0].fx?.rate).toBe(1600);
+    expect(sim.months[2].lines[0].fx?.rate).toBe(1760);
   });
 
   test('si el día de cobro todavía no llegó, noviembre se proyecta con la cotización de hoy', () => {
     const proj = projectLiquidity(data([income({ payDay: 30 })]), NOV, 12, 29);
     expect(proj.months[0].lines[0].fx?.rate).toBe(1600);
-    expect(proj.months[1].lines[0].fx?.rate).toBe(1760);
+    expect(proj.months[1].lines[0].fx?.rate).toBe(1600);
     expect(proj.months[0].collected).toEqual([]);
   });
 

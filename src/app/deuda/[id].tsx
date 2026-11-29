@@ -4,7 +4,8 @@ import { Switch, Text } from 'react-native';
 import { newId } from '../../domain/factory';
 import { centsToInput } from '../../domain/money';
 import { addMonths, formatPeriodLong } from '../../domain/period';
-import type { Currency, Debt } from '../../domain/types';
+import type { Currency, Debt, FxChoice } from '../../domain/types';
+import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { useStore } from '../../state/store';
 import { Banner, Card, Chips, Field, Muted, PeriodPicker, Row, Screen } from '../../ui/components';
 import { Errors, FormActions, hasErrors, isNew, requireCents, requireInt, requireText } from '../../ui/form';
@@ -18,6 +19,7 @@ export default function DebtForm() {
 
   const [name, setName] = useState(existing?.name ?? '');
   const [currency, setCurrency] = useState<Currency>(existing?.currency ?? 'ARS');
+  const [fx, setFx] = useState<FxChoice>(existing?.fx ?? data.settings.displayFx);
   const [amount, setAmount] = useState(existing ? centsToInput(existing.installmentCents) : '');
   const [remaining, setRemaining] = useState(existing ? String(existing.remainingInstallments) : '');
   const [next, setNext] = useState(existing?.nextPeriod ?? startPeriod);
@@ -33,6 +35,7 @@ export default function DebtForm() {
       id: existing?.id ?? newId('debt'),
       name: requireText(name, e, 'name'),
       currency,
+      fx: currency === 'USD' ? fx : undefined,
       installmentCents: requireCents(amount, e, 'amount'),
       remainingInstallments: requireInt(remaining, e, 'remaining', 1, 600),
       nextPeriod: next,
@@ -52,6 +55,10 @@ export default function DebtForm() {
       <Card>
         <Field label="Entidad o descripción" value={name} onChangeText={setName} placeholder="Ej: Préstamo personal banco X" error={errors.name} />
         <Chips label="Moneda" value={currency} onChange={setCurrency} options={CURRENCY_OPTIONS} />
+        {currency === 'USD' ? (
+          <FxChoicePicker label="¿Con qué dólar se paga?" value={fx} onChange={setFx}
+            hint="Se pasa a pesos con la cotización actualizada de este dólar." />
+        ) : null}
         <Field label={`Importe de la cuota (${currency})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={errors.amount}
           hint="El importe que te informa el banco. No se calculan intereses ni amortizaciones." />
         <Field label="Cuotas pendientes" value={remaining} onChangeText={setRemaining} keyboardType="number-pad" error={errors.remaining} />

@@ -4,7 +4,7 @@ import type { AppData, FxQuote, Period } from './types';
 
 /** Las cuatro cotizaciones, sin datos (se completan al consultar DolarApi). */
 export function emptyQuotes(): FxQuote[] {
-  return FX_CASAS.map((casa) => ({ casa, current: null, monthlyChangePct: 0, overrides: {} }));
+  return FX_CASAS.map((casa) => ({ casa, current: null }));
 }
 
 let counter = 0;
@@ -39,10 +39,10 @@ export function demoData(start: Period): AppData {
     schemaVersion: 2,
     // Valores de respaldo (ficticios) por si no se pudieron obtener las cotizaciones reales.
     fxQuotes: [
-      { casa: 'oficial', current: { compra: 1150, venta: 1200 }, source: 'manual', monthlyChangePct: 2, overrides: {} },
-      { casa: 'blue', current: { compra: 1230, venta: 1250 }, source: 'manual', monthlyChangePct: 2.5, overrides: {} },
-      { casa: 'bolsa', current: { compra: 1240, venta: 1255 }, source: 'manual', monthlyChangePct: 2.5, overrides: {} },
-      { casa: 'cripto', current: { compra: 1260, venta: 1270 }, source: 'manual', monthlyChangePct: 2.5, overrides: {} },
+      { casa: 'oficial', current: { compra: 1150, venta: 1200 }, source: 'manual' },
+      { casa: 'blue', current: { compra: 1230, venta: 1250 }, source: 'manual' },
+      { casa: 'bolsa', current: { compra: 1240, venta: 1255 }, source: 'manual' },
+      { casa: 'cripto', current: { compra: 1260, venta: 1270 }, source: 'manual' },
     ],
     agreements: [
       {

@@ -45,6 +45,8 @@ interface StoreValue {
   /** Estado de la consulta de cotizaciones a DolarApi. */
   quotesStatus: 'idle' | 'loading' | 'error';
   quotesError?: string;
+  /** Última consulta exitosa a la fuente de cotizaciones (en esta sesión). */
+  quotesCheckedAt?: string;
   refreshQuotes(): void;
 }
 
@@ -65,6 +67,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [quotesStatus, setQuotesStatus] = useState<StoreValue['quotesStatus']>('idle');
   const [quotesError, setQuotesError] = useState<string>();
+  const [quotesCheckedAt, setQuotesCheckedAt] = useState<string>();
   const lastQuotesFetch = useRef(0);
   const firstRunRef = useRef(false);
   useEffect(() => { firstRunRef.current = firstRun; }, [firstRun]);
@@ -222,6 +225,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         commit((d) => applyMarketQuotes(d, market, now));
       }
       setQuotesError(undefined);
+      setQuotesCheckedAt(now);
       setQuotesStatus('idle');
     } catch (e) {
       if (!alive.current) return;
@@ -269,7 +273,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       // conservar las cotizaciones reales; los valores demo solo cubren las que no tienen datos
       merged.fxQuotes = demo.fxQuotes.map((dq) => {
         const mine = own.fxQuotes.find((q) => q.casa === dq.casa);
-        return mine?.current ? { ...mine, monthlyChangePct: mine.monthlyChangePct || dq.monthlyChangePct } : dq;
+        return mine?.current ? mine : dq;
       });
       return merged;
     }),
@@ -299,9 +303,9 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     retryLoad: () => setLoadAttempt((n) => n + 1),
     syncNow: () => { void push(); },
     updateQuote: (quote) => commit((d) => ({ ...d, fxQuotes: d.fxQuotes.map((q) => (q.casa === quote.casa ? quote : q)) })),
-    quotesStatus, quotesError,
+    quotesStatus, quotesError, quotesCheckedAt,
     refreshQuotes: () => { void refreshQuotes(true); },
-  }), [status, error, syncStatus, syncError, firstRun, data, startPeriod, commit, userId, push, quotesStatus, quotesError, refreshQuotes]);
+  }), [status, error, syncStatus, syncError, firstRun, data, startPeriod, commit, userId, push, quotesStatus, quotesError, quotesCheckedAt, refreshQuotes]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

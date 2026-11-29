@@ -36,7 +36,6 @@ export function incomeRuleLabel(i: Income, agreementName?: string, fxName?: stri
   const u = i.update;
   switch (u.type) {
     case 'none': return i.currency === 'USD' ? `Fijo en USD · convierte con ${fxName ?? 'cotización de referencia'}` : 'Sin actualización';
-    case 'fx': return `Sigue al dólar (${fxName ?? 'referencia'})`;
     case 'agreement': return `Convenio: ${agreementName ?? '—'}`;
     case 'percent': return `+${formatNumber(u.percent)}% cada ${u.everyMonths} mes(es) desde ${formatPeriodShort(u.firstPeriod)}`;
   }

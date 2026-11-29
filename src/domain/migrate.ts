@@ -31,7 +31,7 @@ export function isStoredData(x: unknown): boolean {
 
 export function migrateData(raw: unknown): AppData {
   const d = raw as Record<string, unknown> & { schemaVersion: number };
-  if (d.schemaVersion === 2) return ensureQuotes(d as unknown as AppData);
+  if (d.schemaVersion === 2) return cleanup(d as unknown as AppData);
 
   const refs = (d.fxReferences as LegacyFxReference[] | undefined) ?? [];
   const quotes = emptyQuotes();
@@ -43,12 +43,10 @@ export function migrateData(raw: unknown): AppData {
     if (taken.has(casa)) continue;
     taken.add(casa);
     const q = quotes.find((x) => x.casa === casa)!;
-    q.monthlyChangePct = r.monthlyChangePct ?? 0;
     if (r.currentRate > 0) {
       q.current = { compra: r.currentRate, venta: r.currentRate };
       q.source = 'manual';
     }
-    for (const [p, v] of Object.entries(r.overrides ?? {})) if (v > 0) q.overrides[p] = { compra: v, venta: v };
   }
 
   const oldSettings = d.settings as { displayFxReferenceId?: string } & AppData['settings'];
@@ -57,29 +55,29 @@ export function migrateData(raw: unknown): AppData {
     ...inc,
     fx: fxReferenceId ? choiceFor.get(fxReferenceId) : undefined,
   }));
+
   const { fxReferences: _drop, ...rest } = d;
-  return {
+  return cleanup({
     ...(rest as unknown as AppData),
     schemaVersion: 2,
     incomes,
     fxQuotes: quotes,
     settings: { ...settingsRest, displayFx: (displayFxReferenceId && choiceFor.get(displayFxReferenceId)) || { casa: 'oficial', side: 'sell' } },
-  };
+  });
 }
 
 /**
- * Garantiza que estén las cuatro cotizaciones (y solo esas) y descarta campos de
- * versiones anteriores (p. ej. la tendencia histórica, que se quitó).
+ * Normaliza datos v2 y descarta lo que ya no se usa: las cuatro cotizaciones con
+ * solo su valor de hoy (sin porcentajes ni valores por mes, que se quitaron), y la
+ * regla de ingreso "sigue al dólar", que pasa a "sin actualización".
  */
-function ensureQuotes(d: AppData): AppData {
+function cleanup(d: AppData): AppData {
   const list = Array.isArray(d.fxQuotes) ? d.fxQuotes : [];
   const fxQuotes: FxQuote[] = FX_CASAS.map((casa) => {
     const q = list.find((x) => x.casa === casa) ?? emptyQuotes().find((x) => x.casa === casa)!;
-    return {
-      casa: q.casa, current: q.current ?? null, source: q.source, quotedAt: q.quotedAt, fetchedAt: q.fetchedAt,
-      monthlyChangePct: typeof q.monthlyChangePct === 'number' ? q.monthlyChangePct : 0, overrides: q.overrides ?? {},
-    };
+    return { casa: q.casa, current: q.current ?? null, source: q.source, quotedAt: q.quotedAt, fetchedAt: q.fetchedAt };
   });
   const { fxTrendMonths: _old, ...settings } = d.settings as AppData['settings'] & { fxTrendMonths?: unknown };
-  return { ...d, fxQuotes, settings };
+  const incomes = d.incomes.map((inc) => ((inc.update as { type: string }).type === 'fx' ? { ...inc, update: { type: 'none' as const } } : inc));
+  return { ...d, fxQuotes, settings, incomes };
 }

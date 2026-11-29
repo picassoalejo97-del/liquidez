@@ -49,25 +49,43 @@ describe('proyección de liquidez', () => {
     expect(proj.months[0].lines.every((l) => l.status.ARS === 'confirmed')).toBe(true);
   });
 
-  test('ingreso en USD con cotizaciones distintas por mes (manual y proyectada)', () => {
+  test('ingreso en USD: todos los meses con la cotización actual (el dólar no se proyecta)', () => {
     const d = base({ incomes: [income({ currency: 'USD', amountCents: $(500), fx: OFICIAL })] });
-    setOficial(d, { monthlyChangePct: 10, overrides: { [p(2)]: { compra: 1500, venta: 1500 } } });
     const proj = projectLiquidity(d, START);
     const line = (i: number) => proj.months[i].lines[0];
-    // el importe original en USD no cambia
     expect(proj.months.map((m) => m.lines[0].originalCents)).toEqual(Array(12).fill($(500)));
+    expect(proj.months.map((m) => m.lines[0].amounts.ARS)).toEqual(Array(12).fill($(500_000)));
     expect(line(0).fx).toMatchObject({ rate: 1000, source: 'current' });
-    expect(line(1).fx).toMatchObject({ rate: 1100, source: 'projected' });
-    expect(line(2).fx).toMatchObject({ rate: 1500, source: 'manual' });
-    expect(line(3).fx).toMatchObject({ rate: 1650, source: 'projected' });
-    expect(line(0).amounts.ARS).toBe($(500_000));
-    expect(line(1).amounts.ARS).toBe($(550_000));
-    expect(line(2).amounts.ARS).toBe($(750_000));
-    expect(line(3).amounts.ARS).toBe($(825_000));
-    // en USD se muestra el original; en ARS, como estimado si la cotización es estimada
+    expect(line(5).fx).toMatchObject({ rate: 1000, source: 'projected' });
+    // en USD se muestra el original; en ARS, los meses futuros son estimados (no se sabe la cotización de ese momento)
     expect(line(1).amounts.USD).toBe($(500));
     expect(line(0).status).toEqual({ ARS: 'confirmed', USD: 'confirmed' });
     expect(line(1).status).toEqual({ ARS: 'estimated', USD: 'confirmed' });
+  });
+
+  test('si cambia la cotización actual, se recalculan todos los meses', () => {
+    const d = base({ incomes: [income({ currency: 'USD', amountCents: $(100), fx: OFICIAL })] });
+    setOficial(d, { current: { compra: 1500, venta: 1500 } });
+    expect(ars(projectLiquidity(d, START), 'income')).toEqual(Array(12).fill($(150_000)));
+  });
+
+  test('simulación: suba mensual del dólar desde el mes siguiente', () => {
+    const d = base({ incomes: [income({ currency: 'USD', amountCents: $(100), fx: OFICIAL })] });
+    const sim = ars(projectLiquidity(d, START, 12, undefined, 10), 'income');
+    expect(sim.slice(0, 3)).toEqual([$(100_000), $(110_000), $(121_000)]);
+    // sin simulación, nada cambia
+    expect(ars(projectLiquidity(d, START), 'income').slice(0, 3)).toEqual([$(100_000), $(100_000), $(100_000)]);
+  });
+
+  test('gastos en USD usan el dólar y la medida elegidos en el gasto', () => {
+    const d = base({
+      fixedExpenses: [fixed({ currency: 'USD', amountCents: $(10), fx: { casa: 'bolsa', side: 'avg' } })],
+      installments: [{ id: 'c', description: 'Pasaje', installmentCents: $(10), currency: 'USD', totalInstallments: 3, paidInstallments: 0, nextPeriod: START, fx: { casa: 'bolsa', side: 'sell' } }],
+    });
+    d.fxQuotes = d.fxQuotes.map((q) => (q.casa === 'bolsa' ? { ...q, current: { compra: 1200, venta: 1300 }, source: 'api' } : q));
+    const lines = projectLiquidity(d, START).months[0].lines;
+    expect(lines.find((l) => l.itemType === 'fixed')!.amounts.ARS).toBe($(12_500));
+    expect(lines.find((l) => l.itemType === 'installment')!.amounts.ARS).toBe($(13_000));
   });
 
   test('el ingreso en USD usa su propia cotización y valor (compra / promedio / venta)', () => {
@@ -83,13 +101,6 @@ describe('proyección de liquidez', () => {
     expect(m0.lines[0].amounts.ARS).toBe($(130_000));
     expect(m0.lines[0].fx?.referenceName).toBe('MEP · venta');
     expect(m0.displayFx?.referenceName).toBe('Oficial · venta');
-  });
-
-  test('compra y venta se proyectan con la misma variación y respetan valores a mano', () => {
-    const d = base({ incomes: [income({ currency: 'USD', amountCents: $(100), fx: { casa: 'oficial', side: 'avg' } })] });
-    setOficial(d, { current: { compra: 900, venta: 1100 }, monthlyChangePct: 10, overrides: { [p(3)]: { compra: 1800, venta: 2200 } } });
-    const inc = projectLiquidity(d, START).months.map((m) => m.lines[0].amounts.ARS);
-    expect(inc.slice(0, 5)).toEqual([$(100_000), $(110_000), $(121_000), $(200_000), $(220_000)]);
   });
 
   test('sin datos de la cotización elegida se advierte', () => {
@@ -233,7 +244,6 @@ describe('proyección de liquidez', () => {
       incomes: [income({ currency: 'USD', amountCents: $(1000), fx: OFICIAL })],
       fixedExpenses: [fixed({ amountCents: $(300_000) })],
     });
-    setOficial(d, { monthlyChangePct: 0 });
     const m0 = projectLiquidity(d, START).months[0];
     expect(m0.totals.ARS).toMatchObject({ income: $(1_000_000), expense: $(300_000), result: $(700_000) });
     expect(m0.totals.USD).toMatchObject({ income: $(1000), expense: $(300), result: $(700) });
@@ -254,16 +264,6 @@ describe('proyección de liquidez', () => {
   });
 
   test('modificación manual de una estimación recalcula sólo los meses afectados', () => {
-    const d = base({ incomes: [income({ currency: 'USD', amountCents: $(100), fx: OFICIAL })] });
-    setOficial(d, { monthlyChangePct: 5 });
-    const before = ars(projectLiquidity(d, START), 'income');
-    setOficial(d, { overrides: { [p(6)]: { compra: 2000, venta: 2000 } } });
-    const after = ars(projectLiquidity(d, START), 'income');
-    expect(after.slice(0, 6)).toEqual(before.slice(0, 6));
-    expect(after[6]).toBe($(200_000));
-    expect(after[7]).toBe($(210_000));
-    expect(after[6]).not.toBe(before[6]);
-
     // cambio del % de aumento estimado de un convenio
     const d2 = base({
       agreements: [{ id: 'ag', name: 'X', increases: [{ id: 'a', period: p(4), percent: 5, status: 'estimated' }], futureEstimate: null }],
@@ -276,15 +276,10 @@ describe('proyección de liquidez', () => {
     expect(a2[4]).toBe($(1200));
   });
 
-  test('ingreso ARS indexado al dólar y gasto con inflación estimada', () => {
-    const d = base({
-      incomes: [income({ update: { type: 'fx' }, fx: OFICIAL })],
-      fixedExpenses: [fixed({ update: { type: 'inflation' } })],
-    });
-    setOficial(d, { monthlyChangePct: 10 });
+  test('gasto con inflación estimada', () => {
+    const d = base({ fixedExpenses: [fixed({ update: { type: 'inflation' } })] });
     d.settings.inflationMonthlyPct = 10;
     const proj = projectLiquidity(d, START);
-    expect(ars(proj, 'income').slice(0, 3)).toEqual([$(1000), $(1100), $(1210)]);
     expect(ars(proj, 'expense').slice(0, 3)).toEqual([$(400), $(440), $(484)]);
     expect(proj.months[1].lines.every((l) => l.status.ARS === 'estimated')).toBe(true);
   });
@@ -356,20 +351,20 @@ describe('migración de datos v1', () => {
     expect(d.incomes[0].fx).toEqual({ casa: 'bolsa', side: 'sell' });
     expect(d.settings.displayFx).toEqual({ casa: 'oficial', side: 'sell' });
     const mep = d.fxQuotes.find((q) => q.casa === 'bolsa')!;
-    expect(mep).toMatchObject({ current: { compra: 1200, venta: 1200 }, monthlyChangePct: 3, overrides: { [p(2)]: { compra: 1500, venta: 1500 } } });
+    expect(mep).toEqual({ casa: 'bolsa', current: { compra: 1200, venta: 1200 }, source: 'manual', quotedAt: undefined, fetchedAt: undefined });
     expect('fxReferences' in d).toBe(false);
     expect(projectLiquidity(d, START).months[0].lines[0].amounts.ARS).toBe(120000);
   });
 
-  test('se descartan los campos de la tendencia histórica guardados por la versión anterior', () => {
+  test('se descartan datos de versiones anteriores (tendencia, porcentajes por dólar, "sigue al dólar")', () => {
     const d = emptyData() as unknown as Record<string, any>;
-    d.fxQuotes[0] = { ...d.fxQuotes[0], changeMode: 'trend', trends: { 6: { monthlyPct: 2 } }, trendsComputedAt: 'x', monthlyChangePct: 1.5 };
+    d.fxQuotes[0] = { ...d.fxQuotes[0], changeMode: 'trend', trends: { 6: { monthlyPct: 2 } }, trendsComputedAt: 'x', monthlyChangePct: 1.5, overrides: { x: 1 } };
     d.settings.fxTrendMonths = 6;
+    d.incomes = [{ id: 'i', name: 'X', kind: 'fixed', amountCents: 1, currency: 'ARS', frequency: 'monthly', startPeriod: START, update: { type: 'fx' }, amountChanges: [], overrides: {} }];
     const m = migrateData(d);
-    expect(m.fxQuotes[0]).not.toHaveProperty('trends');
-    expect(m.fxQuotes[0]).not.toHaveProperty('changeMode');
-    expect(m.fxQuotes[0].monthlyChangePct).toBe(1.5);
+    for (const k of ['trends', 'changeMode', 'monthlyChangePct', 'overrides']) expect(m.fxQuotes[0]).not.toHaveProperty(k);
     expect(m.settings).not.toHaveProperty('fxTrendMonths');
+    expect(m.incomes[0].update).toEqual({ type: 'none' });
   });
 
   test('aplicar cotizaciones de mercado solo cambia si hay valores nuevos', () => {

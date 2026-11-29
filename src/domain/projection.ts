@@ -2,8 +2,8 @@
  * Motor de proyección de liquidez. Funciones puras: reciben los datos y el mes
  * inicial y devuelven la proyección. No dependen de la interfaz ni del almacenamiento.
  */
-import { agreementFactor, FX_CASA_LABEL, fxChoiceLabel, fxRateFor, inflationFactor, percentFactor, type FactorResult } from './assumptions';
-import { applyFactor, convert, formatNumber, sum } from './money';
+import { agreementFactor, FX_CASA_LABEL, fxRateFor, inflationFactor, percentFactor, type FactorResult } from './assumptions';
+import { applyFactor, convert, sum } from './money';
 import { addMonths, comparePeriods, diffMonths, formatPeriodShort, periodRange } from './period';
 import type {
   AmountChange, AppData, Cents, Currency, FixedExpense, FxChoice, FxInfo, FxQuote, Income, MonthOverride,
@@ -27,9 +27,9 @@ export function findQuote(data: AppData, choice: FxChoice): FxQuote | undefined 
  * Cotización de una elección en un mes. `anchor` es el mes al que se le aplica la
  * cotización de hoy; desde ahí se suma la variación mensual estimada.
  */
-export function fxFor(data: AppData, choice: FxChoice, period: Period, anchor: Period): FxInfo | null {
+export function fxFor(data: AppData, choice: FxChoice, period: Period, anchor: Period, simulatedPct = 0): FxInfo | null {
   const q = findQuote(data, choice);
-  return q ? fxRateFor(q, choice.side, period, anchor) : null;
+  return q ? fxRateFor(q, choice.side, period, anchor, simulatedPct) : null;
 }
 
 /**
@@ -89,7 +89,7 @@ function describeBase(base: { period: Period; fromChange: boolean }): string {
   return base.fromChange ? `importe vigente desde ${formatPeriodShort(base.period)}` : 'importe cargado';
 }
 
-function incomeValue(data: AppData, income: Income, p: Period, fxAnchor: Period, warnings: Set<string>): NativeValue {
+function incomeValue(data: AppData, income: Income, p: Period, warnings: Set<string>): NativeValue {
   const ov = income.overrides[p];
   if (ov) return overrideValue(ov);
   const base = baseAmountAt(income, p);
@@ -107,21 +107,6 @@ function incomeValue(data: AppData, income: Income, p: Period, fxAnchor: Period,
   } else if (u.type === 'percent') {
     f = percentFactor(u, base.period, p);
     rule = 'Aumento manual';
-  } else if (u.type === 'fx') {
-    const choice = income.fx ?? data.settings.displayFx;
-    const from = fxFor(data, choice, comparePeriods(base.period, fxAnchor) < 0 ? fxAnchor : base.period, fxAnchor);
-    const to = fxFor(data, choice, p, fxAnchor);
-    if (from && to) {
-      const ref = { name: fxChoiceLabel(choice) };
-      if (from.rate > 0) {
-        f = {
-          factor: to.rate / from.rate,
-          estimated: to.source === 'projected' || from.source === 'projected',
-          notes: from.rate === to.rate ? [] : [`cotización ${ref.name} ${formatNumber(from.rate)} → ${formatNumber(to.rate)}`],
-        };
-      }
-      rule = `Sigue al dólar ${ref.name}`;
-    }
   }
   const cents = applyFactor(base.amountCents, f.factor);
   const status: ValueStatus = income.kind === 'variable' || f.estimated ? 'estimated' : 'confirmed';
@@ -186,7 +171,11 @@ export function computeInitialBalance(data: AppData, start: Period): Record<Curr
  * de cobro ya pasó se consideran cobrados: no se proyectan (ya están en los saldos)
  * y la cotización de hoy se aplica a su próximo cobro.
  */
-export function projectLiquidity(data: AppData, startPeriod: Period, monthsCount = HORIZON_MONTHS, todayDay?: number): Projection {
+export function projectLiquidity(
+  data: AppData, startPeriod: Period, monthsCount = HORIZON_MONTHS, todayDay?: number,
+  /** Solo para simular: suba mensual del dólar (%) desde el mes siguiente al próximo cobro/pago. */
+  simulatedFxPct = 0,
+): Projection {
   const warnings = new Set<string>();
   const displayChoice = data.settings.displayFx;
   if (!fxFor(data, displayChoice, startPeriod, startPeriod)) {
@@ -196,7 +185,10 @@ export function projectLiquidity(data: AppData, startPeriod: Period, monthsCount
   const running = initialBalance ? { ...initialBalance } : null;
 
   const months: MonthProjection[] = periodRange(startPeriod, monthsCount).map((p, index) => {
-    const displayFx = fxFor(data, displayChoice, p, startPeriod);
+    const displayFx = fxFor(data, displayChoice, p, startPeriod, simulatedFxPct);
+    /** Cotización de un gasto: la elegida en el gasto si es en USD, si no la general. */
+    const expenseFx = (item: { currency: Currency; fx?: FxChoice }) =>
+      item.currency === 'USD' && item.fx ? fxFor(data, item.fx, p, startPeriod, simulatedFxPct) : displayFx;
     const lines: ProjectionLine[] = [];
     const collected: MonthProjection['collected'] = [];
 
@@ -209,12 +201,12 @@ export function projectLiquidity(data: AppData, startPeriod: Period, monthsCount
         collected.push({ itemId: inc.id, name: inc.name, payDay: inc.payDay!, currency: inc.currency });
         continue;
       }
-      const v = incomeValue(data, inc, p, anchor, warnings);
+      const v = incomeValue(data, inc, p, warnings);
       if (v.cents === 0) continue;
       let fx = displayFx;
       if (inc.currency === 'USD') {
         const choice = inc.fx ?? displayChoice;
-        fx = fxFor(data, choice, p, anchor);
+        fx = fxFor(data, choice, p, anchor, simulatedFxPct);
         if (!fx) warnings.add(`No hay datos de la cotización ${FX_CASA_LABEL[choice.casa]} para convertir "${inc.name}".`);
       }
       lines.push(buildLine(
@@ -230,7 +222,7 @@ export function projectLiquidity(data: AppData, startPeriod: Period, monthsCount
       if (v.cents === 0) continue;
       lines.push(buildLine(
         { itemId: e.id, itemType: 'fixed', name: e.name, direction: 'out', originalCents: v.cents, currency: e.currency, explanation: v.explanation, isDemo: e.isDemo },
-        v.status, displayFx,
+        v.status, expenseFx(e),
       ));
     }
 
@@ -245,7 +237,7 @@ export function projectLiquidity(data: AppData, startPeriod: Period, monthsCount
           originalCents: ins.installmentCents, currency: ins.currency, isDemo: ins.isDemo,
           explanation: `Cuota ${number} de ${ins.totalInstallments}${ins.card ? ` · ${ins.card}` : ''}`,
         },
-        'confirmed', displayFx,
+        'confirmed', expenseFx(ins),
       ));
     }
 
@@ -259,7 +251,7 @@ export function projectLiquidity(data: AppData, startPeriod: Period, monthsCount
           originalCents: d.installmentCents, currency: d.currency, isDemo: d.isDemo,
           explanation: `Cuota ${k + 1} de ${d.remainingInstallments} pendientes`,
         },
-        'confirmed', displayFx,
+        'confirmed', expenseFx(d),
       ));
     }
 
@@ -274,7 +266,7 @@ export function projectLiquidity(data: AppData, startPeriod: Period, monthsCount
           currency: v.currency, isDemo: v.isDemo,
           explanation: ov?.actual ? 'Importe real (ya ocurrió)' : ov ? 'Estimación cargada para este mes' : 'Estimación mensual',
         },
-        ov?.actual ? 'real' : 'estimated', displayFx,
+        ov?.actual ? 'real' : 'estimated', expenseFx(v),
       ));
     }
 

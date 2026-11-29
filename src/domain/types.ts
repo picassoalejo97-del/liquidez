@@ -35,8 +35,6 @@ export interface PercentRule {
 
 export type IncomeUpdateRule =
   | { type: 'none' }
-  /** Importe en ARS que sigue la evolución de la cotización de referencia del ingreso. */
-  | { type: 'fx' }
   | { type: 'agreement'; agreementId: string }
   | PercentRule;
 
@@ -53,7 +51,7 @@ export interface Income {
   /** Mes desde el que rige el importe cargado (y primer cobro si es único). */
   startPeriod: Period;
   endPeriod?: Period;
-  /** Cotización usada para convertir a ARS (USD) o para indexar (regla 'fx'). */
+  /** Cotización y medida con que se pasa a pesos (solo ingresos en USD). */
   fx?: FxChoice;
   update: IncomeUpdateRule;
   amountChanges: AmountChange[];
@@ -80,6 +78,8 @@ export interface FixedExpense {
   /** Mes desde el que rige el importe cargado (y primer vencimiento). */
   startPeriod: Period;
   endPeriod?: Period;
+  /** Cotización y medida con que se pasa a pesos (solo gastos en USD). */
+  fx?: FxChoice;
   update: ExpenseUpdateRule;
   amountChanges: AmountChange[];
   overrides: Record<Period, MonthOverride>;
@@ -95,6 +95,8 @@ export interface CardInstallment {
   paidInstallments: number;
   /** Mes de la próxima cuota a pagar. */
   nextPeriod: Period;
+  /** Cotización y medida con que se pasa a pesos (solo gastos en USD). */
+  fx?: FxChoice;
   card?: string;
   isDemo?: boolean;
 }
@@ -107,6 +109,8 @@ export interface Debt {
   remainingInstallments: number;
   nextPeriod: Period;
   /** Mes estimado de finalización, si se conoce (la última cuota no se proyecta después). */
+  /** Cotización y medida con que se pasa a pesos (solo gastos en USD). */
+  fx?: FxChoice;
   endPeriod?: Period;
   isDemo?: boolean;
 }
@@ -117,6 +121,8 @@ export interface VariableExpense {
   currency: Currency;
   /** Estimación mensual por defecto. */
   defaultCents: Cents;
+  /** Cotización y medida con que se pasa a pesos (solo gastos en USD). */
+  fx?: FxChoice;
   /** Importes específicos por mes. */
   overrides: Record<Period, MonthOverride>;
   startPeriod?: Period;
@@ -161,10 +167,6 @@ export interface FxQuote {
   quotedAt?: string;
   /** Momento en que la app consultó la fuente (ISO). */
   fetchedAt?: string;
-  /** Variación mensual estimada (%) para proyectar meses futuros. */
-  monthlyChangePct: number;
-  /** Cotizaciones cargadas a mano por mes. La proyección continúa desde la última. */
-  overrides: Record<Period, FxPair>;
 }
 
 export type IncreaseStatus = 'published' | 'estimated';

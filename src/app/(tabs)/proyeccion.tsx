@@ -1,25 +1,55 @@
 import { router } from 'expo-router';
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { formatNumber, formatPlain } from '../../domain/money';
+import { formatNumber, formatPlain, parseDecimal } from '../../domain/money';
 import { formatPeriodShort } from '../../domain/period';
 import { fxChoiceLabel } from '../../domain/assumptions';
-import { findQuote, fxFor } from '../../domain/projection';
+import { fxFor, HORIZON_MONTHS, projectLiquidity } from '../../domain/projection';
 import { useStore } from '../../state/store';
 import { CurrencyToggle } from '../../ui/CurrencyToggle';
-import { Banner, Button, Card, Muted, Screen, StatusBadge, Title } from '../../ui/components';
+import { Banner, Button, Card, Field, Muted, Screen, StatusBadge, Title } from '../../ui/components';
 import { colors, spacing, statusStyle } from '../../ui/theme';
 
-const FX_SOURCE = { current: 'actual', manual: 'manual', projected: 'estimada' } as const;
+const FX_SOURCE = { current: 'hoy', manual: 'manual', projected: 'valor de hoy' } as const;
 
 export default function Proyeccion() {
-  const { data, projection } = useStore();
+  const { data, projection: real, startPeriod } = useStore();
   const cur = data.settings.displayCurrency;
-  const ref = findQuote(data, data.settings.displayFx);
-  const today = fxFor(data, data.settings.displayFx, projection.startPeriod, projection.startPeriod);
+  const today = fxFor(data, data.settings.displayFx, real.startPeriod, real.startPeriod);
+
+  // Simulación: solo en esta pantalla, no se guarda ni cambia el resto de la app.
+  const [simInput, setSimInput] = useState('');
+  const simPct = parseDecimal(simInput);
+  const simValid = simPct !== null && simPct >= -50 && simPct <= 100;
+  const simulating = simValid && simPct !== 0;
+  const projection = useMemo(
+    () => (simulating ? projectLiquidity(data, startPeriod, HORIZON_MONTHS, new Date().getDate(), simPct!) : real),
+    [simulating, data, startPeriod, simPct, real],
+  );
+  const hasUsd = [...data.incomes, ...data.fixedExpenses, ...data.installments, ...data.debts, ...data.variableExpenses]
+    .some((x) => x.currency === 'USD');
+
   return (
     <Screen>
       <CurrencyToggle />
+      <Card>
+        <Title>Simular suba del dólar</Title>
+        <Field
+          label="Suba mensual del dólar (%)"
+          value={simInput}
+          onChangeText={setSimInput}
+          keyboardType="numbers-and-punctuation"
+          placeholder="0"
+          error={simInput.trim() && !simValid ? 'Ingresá un porcentaje entre -50 y 100.' : undefined}
+          hint="Solo para simular: no se guarda ni cambia el resto de la app. Vacío o 0 = el dólar se mantiene en el valor de hoy."
+        />
+        {simulating ? (
+          <Banner tone="warning" action={<Button small variant="secondary" title="Quitar" onPress={() => setSimInput('')} />}>
+            Simulación: el dólar sube {formatNumber(simPct!)}% por mes desde el mes siguiente a cada próximo cobro o pago.
+          </Banner>
+        ) : null}
+        {!hasUsd ? <Muted style={{ fontSize: 12 }}>No tenés ingresos ni gastos en dólares: la simulación solo cambia la vista en USD.</Muted> : null}
+      </Card>
       {!projection.hasInitialBalance ? (
         <Banner tone="info">Sin saldos iniciales: se muestra el resultado de cada mes (ingresos menos gastos), sin saldo acumulado.</Banner>
       ) : null}
@@ -46,7 +76,7 @@ export default function Proyeccion() {
             >
               <View style={{ flex: 1.1 }}>
                 <Text style={{ fontWeight: '600', textTransform: 'capitalize', color: colors.text }}>{formatPeriodShort(m.period)}</Text>
-                {m.displayFx ? <Text style={{ fontSize: 10, color: colors.muted }}>${formatNumber(m.displayFx.rate)}/US$ {FX_SOURCE[m.displayFx.source]}</Text> : null}
+                {m.displayFx ? <Text style={{ fontSize: 10, color: colors.muted }}>${formatNumber(m.displayFx.rate)}/US$ {simulating && m.displayFx.source === 'projected' ? 'simulada' : FX_SOURCE[m.displayFx.source]}</Text> : null}
               </View>
               <Text style={[cell, { color: colors.income }]}>{formatPlain(t.income)}</Text>
               <Text style={[cell, { color: colors.expense }]}>{formatPlain(t.expense)}</Text>
@@ -65,9 +95,8 @@ export default function Proyeccion() {
         <Title>Supuestos usados</Title>
         <View style={{ gap: 6 }}>
           <Text style={{ color: colors.text }}>
-            Cotización para convertir: <Text style={{ fontWeight: '700' }}>{fxChoiceLabel(data.settings.displayFx)}</Text>
-            {today ? ` · hoy $${formatNumber(today.rate)}` : ' · sin datos'}{ref ? ` · variación estimada ${formatNumber(ref.monthlyChangePct)}% mensual` : ''}
-            {ref && Object.keys(ref.overrides).length ? ` · ${Object.keys(ref.overrides).length} mes(es) cargados a mano` : ''}
+            Dólar: cada ingreso o gasto en USD usa la cotización actualizada de hoy del dólar y la medida que elegiste en él. Para lo demás (saldos y vista en USD): <Text style={{ fontWeight: '700' }}>{fxChoiceLabel(data.settings.displayFx)}</Text>
+            {today ? ` · hoy $ ${formatNumber(today.rate)}` : ' · sin datos'}.
           </Text>
           <Text style={{ color: colors.text }}>Inflación estimada para gastos: {formatNumber(data.settings.inflationMonthlyPct)}% mensual</Text>
           {data.agreements.map((a) => (

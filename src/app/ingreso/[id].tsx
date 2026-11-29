@@ -17,7 +17,7 @@ type RuleType = IncomeUpdateRule['type'];
 
 export default function IncomeForm() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, startPeriod, upsert, remove, updateQuote } = useStore();
+  const { data, startPeriod, upsert, remove } = useStore();
   const existing = isNew(id) ? undefined : data.incomes.find((i) => i.id === id);
 
   const [name, setName] = useState(existing?.name ?? '');
@@ -29,12 +29,6 @@ export default function IncomeForm() {
   const [start, setStart] = useState(existing?.startPeriod ?? startPeriod);
   const [end, setEnd] = useState(existing?.endPeriod);
   const [fx, setFx] = useState<FxChoice>(existing?.fx ?? data.settings.displayFx);
-  const quoteOf = (casa: FxChoice['casa']) => data.fxQuotes.find((q) => q.casa === casa);
-  const [fxPct, setFxPct] = useState(numberToInput(quoteOf(fx.casa)?.monthlyChangePct ?? 0));
-  const changeFx = (c: FxChoice) => {
-    if (c.casa !== fx.casa) setFxPct(numberToInput(quoteOf(c.casa)?.monthlyChangePct ?? 0));
-    setFx(c);
-  };
   const [rule, setRule] = useState<RuleType>(existing?.update.type ?? 'none');
   const [agreementId, setAgreementId] = useState(
     existing?.update.type === 'agreement' ? existing.update.agreementId : data.agreements[0]?.id ?? '',
@@ -55,7 +49,6 @@ export default function IncomeForm() {
       { value: 'none', label: 'Sin actualización' },
       { value: 'agreement', label: 'Convenio / sindicato' },
       { value: 'percent', label: 'Aumento % manual' },
-      { value: 'fx', label: 'Sigue al dólar' },
     ];
   const effectiveRule: RuleType = ruleOptions.some((o) => o.value === rule) ? rule : 'none';
 
@@ -72,7 +65,7 @@ export default function IncomeForm() {
       payDay: frequency === 'monthly' ? requireInt(payDay, e, 'payDay', 1, 31) : optionalInt(payDay, e, 'payDay', 1, 31),
       startPeriod: start,
       endPeriod: frequency === 'monthly' ? end : undefined,
-      fx: currency === 'USD' || effectiveRule === 'fx' ? fx : undefined,
+      fx: currency === 'USD' ? fx : undefined,
       update: { type: 'none' },
       amountChanges: existing?.amountChanges ?? [],
       overrides: existing?.overrides ?? {},
@@ -84,16 +77,10 @@ export default function IncomeForm() {
       item.update = { type: 'agreement', agreementId };
     } else if (effectiveRule === 'percent') {
       item.update = { type: 'percent', percent: requireNumber(pct, e, 'pct', -100, 1000), everyMonths: requireInt(every, e, 'every', 1, 24), firstPeriod };
-    } else if (effectiveRule === 'fx') {
-      item.update = { type: 'fx' };
     }
-    const usesFx = currency === 'USD' || effectiveRule === 'fx';
-    const newFxPct = usesFx ? requireNumber(fxPct, e, 'fxPct', -50, 100) : 0;
     setErrors(e);
     if (hasErrors(e)) return;
     upsert('incomes', item);
-    const q = quoteOf(fx.casa);
-    if (usesFx && q && q.monthlyChangePct !== newFxPct) updateQuote({ ...q, monthlyChangePct: newFxPct });
     router.back();
   };
 
@@ -129,24 +116,12 @@ export default function IncomeForm() {
       <Card>
         <Title>¿Cómo se actualiza?</Title>
         <Chips value={effectiveRule} onChange={setRule} options={ruleOptions} />
-        {currency === 'USD' || effectiveRule === 'fx' ? (
+        {currency === 'USD' ? (
           <FxChoicePicker
-            label={currency === 'USD' ? '¿A qué dólar se te paga?' : 'Dólar de referencia'}
+            label="¿A qué dólar se te paga?"
             value={fx}
-            onChange={changeFx}
-            hint={currency === 'USD'
-              ? 'El importe queda en USD. El próximo sueldo se pasa a pesos con el valor de hoy; los meses siguientes, con el porcentaje de abajo.'
-              : 'El importe en pesos acompaña la variación de este valor.'}
-          />
-        ) : null}
-        {currency === 'USD' || effectiveRule === 'fx' ? (
-          <Field
-            label="¿Cuánto estimás que sube este dólar por mes? (%)"
-            value={fxPct}
-            onChangeText={setFxPct}
-            keyboardType="numbers-and-punctuation"
-            error={errors.fxPct}
-            hint="Se usa para proyectar los próximos meses. Es el mismo para todos los ingresos que usan este dólar. 0 = se mantiene igual."
+            onChange={setFx}
+            hint="El importe queda en USD y se pasa a pesos con la cotización actualizada de este dólar."
           />
         ) : null}
         {effectiveRule === 'agreement' ? (

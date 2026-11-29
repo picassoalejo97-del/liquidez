@@ -11,7 +11,7 @@ import { ITEM_ROUTE, ITEM_TYPE_LABEL } from '../../ui/labels';
 import { StatusBreakdownView } from '../../ui/StatusBreakdownView';
 import { colors } from '../../ui/theme';
 
-const FX_SOURCE = { current: 'cotización actual', manual: 'cotización cargada a mano', projected: 'cotización estimada' } as const;
+const FX_SOURCE = { current: 'cotización de hoy', manual: 'cotización cargada a mano', projected: 'cotización de hoy, se usa como estimación' } as const;
 
 export default function MonthDetail() {
   const { period } = useLocalSearchParams<{ period: string }>();

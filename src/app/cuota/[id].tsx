@@ -3,7 +3,8 @@ import React, { useState } from 'react';
 import { newId } from '../../domain/factory';
 import { centsToInput, formatMoney, parseCents } from '../../domain/money';
 import { addMonths, formatPeriodLong } from '../../domain/period';
-import type { CardInstallment, Currency } from '../../domain/types';
+import type { CardInstallment, Currency, FxChoice } from '../../domain/types';
+import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { useStore } from '../../state/store';
 import { Banner, Card, Chips, Field, Muted, PeriodPicker, Screen } from '../../ui/components';
 import { Errors, FormActions, hasErrors, isNew, requireCents, requireInt, requireText } from '../../ui/form';
@@ -16,6 +17,7 @@ export default function InstallmentForm() {
 
   const [description, setDescription] = useState(existing?.description ?? '');
   const [currency, setCurrency] = useState<Currency>(existing?.currency ?? 'ARS');
+  const [fx, setFx] = useState<FxChoice>(existing?.fx ?? data.settings.displayFx);
   const [amount, setAmount] = useState(existing ? centsToInput(existing.installmentCents) : '');
   const [total, setTotal] = useState(existing ? String(existing.totalInstallments) : '');
   const [paid, setPaid] = useState(existing ? String(existing.paidInstallments) : '0');
@@ -36,6 +38,7 @@ export default function InstallmentForm() {
       id: existing?.id ?? newId('ins'),
       description: requireText(description, e, 'description'),
       currency,
+      fx: currency === 'USD' ? fx : undefined,
       installmentCents: requireCents(amount, e, 'amount'),
       totalInstallments: requireInt(total, e, 'total', 1, 120),
       paidInstallments: requireInt(paid, e, 'paid', 0, 120),
@@ -56,6 +59,10 @@ export default function InstallmentForm() {
       <Card>
         <Field label="Descripción" value={description} onChangeText={setDescription} placeholder="Ej: Heladera" error={errors.description} />
         <Chips label="Moneda" value={currency} onChange={setCurrency} options={CURRENCY_OPTIONS} />
+        {currency === 'USD' ? (
+          <FxChoicePicker label="¿Con qué dólar se paga?" value={fx} onChange={setFx}
+            hint="Se pasa a pesos con la cotización actualizada de este dólar." />
+        ) : null}
         <Field label={`Importe de cada cuota (${currency})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={errors.amount} />
         <Field label="Cantidad total de cuotas" value={total} onChangeText={setTotal} keyboardType="number-pad" placeholder="Ej: 12" error={errors.total} />
         <Field label="Cuotas ya pagadas" value={paid} onChangeText={setPaid} keyboardType="number-pad" error={errors.paid} />

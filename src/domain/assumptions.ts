@@ -4,7 +4,7 @@
  */
 import { addMonths, comparePeriods, diffMonths, formatPeriodShort } from './period';
 import { formatNumber } from './money';
-import type { FxCasa, FxChoice, FxInfo, FxPair, FxQuote, FxSide, FxSource, Period, PercentRule, SalaryAgreement } from './types';
+import type { FxCasa, FxChoice, FxInfo, FxPair, FxQuote, FxSide, Period, PercentRule, SalaryAgreement } from './types';
 
 /** Las cotizaciones se redondean a 2 decimales para que la tasa mostrada sea la aplicada. */
 function roundRate(r: number): number {
@@ -27,35 +27,27 @@ export function pickSide(pair: FxPair, side: FxSide): number {
   return roundRate((pair.compra + pair.venta) / 2);
 }
 
-/**
- * Compra y venta de un mes. Si hay valores cargados a mano en ese mes o antes
- * (dentro del horizonte), se parte del último; si no, de la cotización de hoy.
- * Desde ahí se aplica la variación mensual estimada.
- */
-export function quotePairFor(q: FxQuote, period: Period, startPeriod: Period): { pair: FxPair; source: FxSource } | null {
-  let anchorPeriod = startPeriod;
-  let anchor: FxPair | null = q.current && q.current.compra > 0 && q.current.venta > 0 ? q.current : null;
-  let byOverride = false;
-  for (const [p, pair] of Object.entries(q.overrides)) {
-    const inHorizon = comparePeriods(p, startPeriod) >= 0 && comparePeriods(p, period) <= 0;
-    if (inHorizon && pair.compra > 0 && pair.venta > 0 && (!byOverride || comparePeriods(p, anchorPeriod) >= 0)) {
-      anchorPeriod = p;
-      anchor = pair;
-      byOverride = true;
-    }
-  }
-  if (!anchor) return null;
-  const n = Math.max(0, diffMonths(anchorPeriod, period));
-  const g = Math.pow(1 + q.monthlyChangePct / 100, n);
-  const source: FxSource = n === 0 ? (byOverride ? 'manual' : 'current') : 'projected';
-  return { pair: { compra: roundRate(anchor.compra * g), venta: roundRate(anchor.venta * g) }, source };
+/** Compra y venta de hoy, si hay datos válidos. */
+export function currentPair(q: FxQuote): FxPair | null {
+  return q.current && q.current.compra > 0 && q.current.venta > 0 ? q.current : null;
 }
 
-/** Cotización (pesos por dólar) que corresponde a una elección en un mes. */
-export function fxRateFor(q: FxQuote, side: FxSide, period: Period, startPeriod: Period): FxInfo | null {
-  const r = quotePairFor(q, period, startPeriod);
-  if (!r) return null;
-  return { casa: q.casa, side, referenceName: fxChoiceLabel({ casa: q.casa, side }), rate: pickSide(r.pair, side), source: r.source };
+/**
+ * Cotización que corresponde a una elección en un mes: siempre la cotización
+ * actualizada de HOY del tipo (Oficial, Blue, MEP, Cripto) y la medida (compra,
+ * promedio o venta) elegidos. El dólar no se proyecta.
+ *
+ * `anchor` es el mes al que corresponde el valor de hoy (el próximo cobro o pago).
+ * Los meses posteriores usan el mismo valor y se marcan como estimados, porque la
+ * cotización de ese momento todavía no se conoce. Solo si se pasa `simulatedPct`
+ * (simulación) se aplica esa suba mensual desde el mes siguiente al ancla.
+ */
+export function fxRateFor(q: FxQuote, side: FxSide, period: Period, anchor: Period, simulatedPct = 0): FxInfo | null {
+  const pair = currentPair(q);
+  if (!pair) return null;
+  const n = Math.max(0, diffMonths(anchor, period));
+  const rate = roundRate(pickSide(pair, side) * Math.pow(1 + simulatedPct / 100, n));
+  return { casa: q.casa, side, referenceName: fxChoiceLabel({ casa: q.casa, side }), rate, source: n === 0 ? 'current' : 'projected' };
 }
 
 export interface FactorResult {
