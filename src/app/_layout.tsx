@@ -56,6 +56,7 @@ function AppStack() {
       <Stack.Screen name="cotizacion/[casa]" options={{ title: "Cotización del dólar" }} />
       <Stack.Screen name="convenio/[id]" options={{ title: 'Convenio / aumentos' }} />
       <Stack.Screen name="mes/[period]" options={{ title: 'Detalle del mes' }} />
+      <Stack.Screen name="importar-resumen" options={{ title: 'Importar resumen' }} />
     </Stack>
   );
 }

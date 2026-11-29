@@ -1,19 +1,20 @@
 import { router } from 'expo-router';
 import React from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import { formatMoney } from '../../domain/money';
 import { addMonths, formatPeriodShort } from '../../domain/period';
 import { useStore } from '../../state/store';
 import { Button, Card, DemoBadge, ListItem, Muted, Screen, Title } from '../../ui/components';
 import { EXPENSE_FREQ_LABEL, expenseRuleLabel } from '../../ui/labels';
 
-function Section({ title, help, addLabel, onAdd, children, empty }: {
-  title: string; help: string; addLabel: string; onAdd: () => void; children: React.ReactNode; empty: boolean;
+function Section({ title, help, addLabel, onAdd, children, empty, footer }: {
+  title: string; help: string; addLabel: string; onAdd: () => void; children: React.ReactNode; empty: boolean; footer?: React.ReactNode;
 }) {
   return (
     <Card>
       <Title right={<Button small variant="secondary" title={addLabel} onPress={onAdd} />}>{title}</Title>
       {empty ? <Muted>{help}</Muted> : children}
+      {footer}
     </Card>
   );
 }
@@ -37,7 +38,8 @@ export default function Gastos() {
 
       <Section
         title="Cuotas de tarjeta" addLabel="+ Agregar" onAdd={() => router.push('/cuota/nuevo')} empty={data.installments.length === 0}
-        help="Compras en cuotas: se proyectan solo las cuotas que faltan pagar."
+        help="Compras en cuotas: se proyectan solo las cuotas que faltan pagar. Podés cargarlas a mano o importarlas desde el resumen de la tarjeta."
+        footer={<View style={{ marginTop: 12 }}><Button small variant="secondary" title="Importar desde resumen (PDF)" onPress={() => router.push('/importar-resumen')} /></View>}
       >
         {data.installments.map((c) => {
           const remaining = c.totalInstallments - c.paidInstallments;
