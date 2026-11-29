@@ -1,3 +1,4 @@
+import { formatAmountInput, parseCents } from '../money';
 import { applyStatement, cardBill, paymentPeriodFor, reconcileInstallments, undoStatement } from '../cards';
 import { emptyData } from '../factory';
 import { migrateCards } from '../migrate';
@@ -151,7 +152,7 @@ describe('tarjetas: suscripciones con evolución de precio', () => {
 
   test('evolución estimada: sigue la inflación y la línea queda estimada', () => {
     const d = base();
-    d.settings = { ...d.settings, inflationMonthlyPct: 2, inflationAuto: false };
+    d.settings = { ...d.settings, inflationMonthlyPct: 2, inflationSource: 'manual' };
     d.cardSubscriptions = [sub({ type: 'inflation' })];
     const bill = cardBill(d, visa, '2027-01', '2026-11'); // cobro de dic: 1 mes de inflación
     expect(bill.totals.ARS).toBe(1020_00);
@@ -164,5 +165,22 @@ describe('tarjetas: suscripciones con evolución de precio', () => {
     const d = base();
     d.cardSubscriptions = [sub({ type: 'inflation' }, 'USD')];
     expect(cardBill(d, visa, '2027-06', '2026-11').totals.USD).toBe(1000_00);
+  });
+});
+
+describe('importe mientras se escribe', () => {
+  test('separa miles y respeta decimales', () => {
+    expect(formatAmountInput('1500000')).toBe('1.500.000');
+    expect(formatAmountInput('1.500.0001')).toBe('15.000.001');
+    expect(formatAmountInput('1500000,5')).toBe('1.500.000,5');
+    expect(formatAmountInput('1500,555')).toBe('1.500,55');
+    expect(formatAmountInput('1500.')).toBe('1.500,');
+    expect(formatAmountInput(',5')).toBe('0,5');
+    expect(formatAmountInput('$ 12a3')).toBe('123');
+    expect(formatAmountInput('-1500', true)).toBe('-1.500');
+    expect(formatAmountInput('-1500')).toBe('1.500');
+    expect(formatAmountInput('')).toBe('');
+    expect(parseCents(formatAmountInput('1500000,5'))).toBe(150000050);
+    expect(parseCents(formatAmountInput('1500'))).toBe(150000);
   });
 });

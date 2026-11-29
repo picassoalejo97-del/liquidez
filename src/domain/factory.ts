@@ -106,8 +106,8 @@ export function demoData(start: Period): AppData {
       { id: 'demo-var-market', name: 'Supermercado (demo)', currency: 'ARS', defaultCents: 40_000_000, overrides: {}, isDemo: true },
     ],
     balances: [
-      { id: 'demo-bal-bank', name: 'Cuenta bancaria (demo)', kind: 'bank', currency: 'ARS', amountCents: 50_000_000, isDemo: true },
-      { id: 'demo-bal-usd', name: 'Efectivo en dólares (demo)', kind: 'cash', currency: 'USD', amountCents: 50_000, isDemo: true },
+      { id: 'demo-bal-bank', name: 'Cuenta bancaria (demo)', kind: 'bank', currency: 'ARS', amountCents: 50_000_000, updatedAt: new Date().toISOString(), isDemo: true },
+      { id: 'demo-bal-usd', name: 'Efectivo en dólares (demo)', kind: 'cash', currency: 'USD', amountCents: 50_000, updatedAt: new Date().toISOString(), isDemo: true },
     ],
     cards: [
       { id: 'demo-card-visa', name: 'Visa (demo)', closingDay: 24, dueDay: 5, usdPayment: 'pesos', isDemo: true },

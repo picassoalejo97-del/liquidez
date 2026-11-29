@@ -4,7 +4,7 @@ import { centsToInput, formatMoney, parseCents } from '../domain/money';
 import { formatPeriodLong, formatPeriodShort } from '../domain/period';
 import type { AmountChange, Currency, MonthOverride, Period } from '../domain/types';
 import { useStore } from '../state/store';
-import { Button, Chips, Field, Muted, Row, StatusBadge, Title, styles as s } from './components';
+import { MoneyField, Button, Chips, Muted, Row, StatusBadge, Title, styles as s } from './components';
 import { colors, spacing } from './theme';
 
 interface Props {
@@ -93,7 +93,7 @@ export function MonthlyAdjustments({ itemId, currency, overrides, amountChanges,
             {editing ? (
               <>
                 <Title>Ajustar {formatPeriodLong(editing)}</Title>
-                <Field label={`Importe (${currency})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={err} autoFocus />
+                <MoneyField label={`Importe (${currency})`} value={amount} onChangeText={setAmount} error={err} autoFocus />
                 {amountChanges ? (
                   <Chips
                     label="¿A qué meses aplica?"

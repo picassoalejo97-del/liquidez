@@ -5,7 +5,7 @@ import { FX_CASA_LABEL, FX_CASAS, pickSide } from '../../domain/assumptions';
 import { formatNumber, parseDecimal } from '../../domain/money';
 import type { FxCasa } from '../../domain/types';
 import { useStore } from '../../state/store';
-import { Banner, Button, Card, Field, Muted, Row, Screen, Title } from '../../ui/components';
+import { MoneyField, Banner, Button, Card, Muted, Row, Screen, Title } from '../../ui/components';
 import { formatQuoteDate } from '../../ui/labels';
 import { colors, spacing } from '../../ui/theme';
 
@@ -71,8 +71,8 @@ export default function QuoteScreen() {
           <Title>Cargar el valor de hoy a mano</Title>
           <Muted style={{ marginBottom: spacing.sm }}>Solo si no se puede obtener de la fuente.</Muted>
           <Row style={{ alignItems: 'flex-start' }}>
-            <View style={{ flex: 1 }}><Field label="Compra" value={manualCompra} onChangeText={setManualCompra} keyboardType="decimal-pad" /></View>
-            <View style={{ flex: 1 }}><Field label="Venta" value={manualVenta} onChangeText={setManualVenta} keyboardType="decimal-pad" /></View>
+            <View style={{ flex: 1 }}><MoneyField label="Compra" value={manualCompra} onChangeText={setManualCompra} /></View>
+            <View style={{ flex: 1 }}><MoneyField label="Venta" value={manualVenta} onChangeText={setManualVenta} /></View>
           </Row>
           {manualErr ? <Text style={{ color: colors.negative, marginBottom: spacing.sm }}>{manualErr}</Text> : null}
           <Button small variant="secondary" title="Guardar valor de hoy" onPress={saveManual} />

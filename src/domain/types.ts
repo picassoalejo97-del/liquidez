@@ -216,6 +216,8 @@ export interface Balance {
   kind: BalanceKind;
   currency: Currency;
   amountCents: Cents;
+  /** Última vez que se actualizó (ISO). */
+  updatedAt?: string;
   isDemo?: boolean;
 }
 

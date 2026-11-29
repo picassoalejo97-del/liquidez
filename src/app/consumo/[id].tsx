@@ -6,7 +6,7 @@ import { centsToInput } from '../../domain/money';
 import { formatPeriodLong, makePeriod } from '../../domain/period';
 import type { CardCharge, Currency, Period } from '../../domain/types';
 import { useStore } from '../../state/store';
-import { Banner, Card, Chips, Field, Muted, PeriodPicker, Screen } from '../../ui/components';
+import { MoneyField, Banner, Card, Chips, Field, Muted, PeriodPicker, Screen } from '../../ui/components';
 import { Errors, FormActions, hasErrors, isNew, requireCents, requireInt, requireText } from '../../ui/form';
 import { CURRENCY_OPTIONS } from '../../ui/labels';
 import { CardPicker } from '../../ui/CardPicker';
@@ -60,7 +60,7 @@ export default function ChargeForm() {
         <CardPicker cards={cards} value={cardId} onChange={setCardId} error={errors.card} />
         <Field label="Descripción" value={description} onChangeText={setDescription} placeholder="Ej: Cena, zapatillas" error={errors.description} />
         <Chips label="Moneda" value={currency} onChange={setCurrency} options={CURRENCY_OPTIONS} />
-        <Field label={`Importe (${currency})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={errors.amount} />
+        <MoneyField label={`Importe (${currency})`} value={amount} onChangeText={setAmount} error={errors.amount} />
         <PeriodPicker label="Mes del consumo" value={month} onChange={setMonth} />
         <Field label="Día" value={day} onChangeText={setDay} keyboardType="number-pad" error={errors.day} />
         {card && date ? (

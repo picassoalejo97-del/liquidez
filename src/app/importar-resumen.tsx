@@ -10,7 +10,7 @@ import type { CardStatement, CreditCard, Currency } from '../domain/types';
 import { CardPicker } from '../ui/CardPicker';
 import { PDF_IMPORT_AVAILABLE, PdfPasswordError, pickPdfFile, readPdfRows } from '../pdf/readPdf';
 import { useStore } from '../state/store';
-import { Banner, Button, Card, Chips, Divider, Field, Muted, PeriodPicker, Row, Screen, Title } from '../ui/components';
+import { MoneyField, Banner, Button, Card, Chips, Divider, Field, Muted, PeriodPicker, Row, Screen, Title } from '../ui/components';
 import { CURRENCY_OPTIONS } from '../ui/labels';
 import { colors, spacing } from '../ui/theme';
 
@@ -259,8 +259,8 @@ export default function ImportStatement() {
                 {totalsFound ? 'Lo leímos del resumen: revisalo.' : 'No lo encontramos en el PDF: copialo del resumen («Saldo actual» o «Total a pagar»).'}
               </Muted>
               <Row style={{ alignItems: 'flex-start' }}>
-                <View style={{ flex: 1 }}><Field label="En pesos" value={totalArs} onChangeText={setTotalArs} keyboardType="decimal-pad" placeholder="0" /></View>
-                <View style={{ flex: 1 }}><Field label="En dólares" value={totalUsd} onChangeText={setTotalUsd} keyboardType="decimal-pad" placeholder="0" /></View>
+                <View style={{ flex: 1 }}><MoneyField label="En pesos" value={totalArs} onChangeText={setTotalArs} placeholder="0" /></View>
+                <View style={{ flex: 1 }}><MoneyField label="En dólares" value={totalUsd} onChangeText={setTotalUsd} placeholder="0" /></View>
               </Row>
               <Muted style={{ fontSize: 12 }}>
                 Este total pasa a ser lo único que se cuenta para {formatPeriodLong(due)}: reemplaza lo estimado con tus cuotas, suscripciones y consumos cargados.
@@ -305,7 +305,7 @@ export default function ImportStatement() {
                       <Row style={{ alignItems: 'flex-start' }}>
                         <View style={{ flex: 1 }}><Field label="Cuota" value={d.installment} onChangeText={(v) => update(d.key, { installment: v })} keyboardType="number-pad" /></View>
                         <View style={{ flex: 1 }}><Field label="de" value={d.total} onChangeText={(v) => update(d.key, { total: v })} keyboardType="number-pad" /></View>
-                        <View style={{ flex: 2 }}><Field label={`Importe (${d.currency})`} value={d.amount} onChangeText={(v) => update(d.key, { amount: v })} keyboardType="decimal-pad" /></View>
+                        <View style={{ flex: 2 }}><MoneyField label={`Importe (${d.currency})`} value={d.amount} onChangeText={(v) => update(d.key, { amount: v })} /></View>
                       </Row>
                       <Chips value={d.currency} onChange={(c) => update(d.key, { currency: c })} options={CURRENCY_OPTIONS} />
                       <Muted style={{ fontSize: 11 }}>Línea del resumen: {d.raw}</Muted>

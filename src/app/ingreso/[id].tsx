@@ -9,7 +9,7 @@ import { findCatalogAgreement } from '../../data/convenios';
 import { AgreementPicker, keyForAgreement, type AgreementKey } from '../../ui/AgreementPicker';
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { useStore } from '../../state/store';
-import { Banner, Card, Chips, Field, Muted, PeriodPicker, Row, Screen, Title } from '../../ui/components';
+import { MoneyField, Banner, Card, Chips, Field, Muted, PeriodPicker, Row, Screen, Title } from '../../ui/components';
 import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireInt, requireNumber, requireText } from '../../ui/form';
 import { CURRENCY_OPTIONS } from '../../ui/labels';
 import { MonthlyAdjustments } from '../../ui/MonthlyAdjustments';
@@ -111,7 +111,7 @@ export default function IncomeForm() {
           options={[{ value: 'fixed', label: 'Fijo' }, { value: 'variable', label: 'Variable' }]}
           hint={kind === 'variable' ? 'Se muestra siempre como estimado.' : 'Un ingreso que cobrás regularmente por un importe conocido.'} />
         <Chips label="Moneda" value={currency} onChange={setCurrency} options={CURRENCY_OPTIONS} />
-        <Field label={`Importe (${currency})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" error={errors.amount}
+        <MoneyField label={`Importe (${currency})`} value={amount} onChangeText={setAmount} placeholder="0" error={errors.amount}
           hint={rule === 'agreement' ? 'El importe actual, ya con los aumentos vigentes en el mes de inicio.' : undefined} />
         <Chips label="Frecuencia" value={frequency} onChange={setFrequency} options={[{ value: 'monthly', label: 'Mensual' }, { value: 'once', label: 'Única vez' }]} />
         <PeriodPicker label={frequency === 'once' ? 'Mes de cobro' : 'Vigente desde'} value={start} onChange={setStart} />

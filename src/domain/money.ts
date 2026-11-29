@@ -114,3 +114,22 @@ export function centsToInput(cents: Cents): string {
 export function numberToInput(n: number): string {
   return formatNumber(n, 4).replace(/\./g, '');
 }
+
+/**
+ * Formatea un importe mientras se escribe: separa miles con punto y usa coma para
+ * los decimales (hasta 2). Un punto tipeado al final sin coma se toma como coma
+ * decimal (teclados que muestran "."). "1500000,5" → "1.500.000,5".
+ */
+export function formatAmountInput(raw: string, allowNegative = false): string {
+  let s = raw.replace(/[^\d.,-]/g, '');
+  const neg = allowNegative && s.trim().startsWith('-');
+  s = s.replace(/-/g, '');
+  if (!s.includes(',') && s.endsWith('.')) s = `${s.slice(0, -1)},`;
+  const comma = s.indexOf(',');
+  let int = (comma >= 0 ? s.slice(0, comma) : s).replace(/\./g, '');
+  const dec = comma >= 0 ? s.slice(comma + 1).replace(/[.,]/g, '').slice(0, 2) : null;
+  int = int.replace(/^0+(?=\d)/, '');
+  if (int === '' && dec !== null) int = '0';
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${neg ? '-' : ''}${grouped}${dec !== null ? `,${dec}` : ''}`;
+}

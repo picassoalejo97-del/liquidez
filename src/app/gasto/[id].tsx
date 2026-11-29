@@ -7,7 +7,7 @@ import { addMonths } from '../../domain/period';
 import type { Currency, ExpenseFrequency, FixedExpense, FxChoice } from '../../domain/types';
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { useStore } from '../../state/store';
-import { Banner, Card, Chips, Field, Muted, PeriodPicker, Row, Screen, Title } from '../../ui/components';
+import { MoneyField, Banner, Card, Chips, Field, Muted, PeriodPicker, Row, Screen, Title } from '../../ui/components';
 import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireText } from '../../ui/form';
 import { CURRENCY_OPTIONS, EXPENSE_FREQ_LABEL } from '../../ui/labels';
 import { MonthlyAdjustments } from '../../ui/MonthlyAdjustments';
@@ -72,7 +72,7 @@ export default function FixedExpenseForm() {
           <FxChoicePicker label="¿Con qué dólar se paga?" value={fx} onChange={setFx}
             hint="Se pasa a pesos con la cotización actualizada de este dólar." />
         ) : null}
-        <Field label={`Importe (${currency})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" error={errors.amount} />
+        <MoneyField label={`Importe (${currency})`} value={amount} onChangeText={setAmount} placeholder="0" error={errors.amount} />
         <Chips label="Frecuencia" value={frequency} onChange={setFrequency}
           options={(Object.keys(EXPENSE_FREQ_LABEL) as ExpenseFrequency[]).map((f) => ({ value: f, label: EXPENSE_FREQ_LABEL[f] }))} />
         <PeriodPicker label="Primer vencimiento / vigente desde" value={start} onChange={setStart} />

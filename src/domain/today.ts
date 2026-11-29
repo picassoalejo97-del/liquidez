@@ -92,3 +92,33 @@ export function upcomingPayments(near: Projection, cur: Currency, limit = 5): Da
   const all = near.months.flatMap((m) => monthItems(m, 'out', cur)).filter((i) => !i.line.paid);
   return [...all].sort((a, b) => b.amountCents - a.amountCents).slice(0, limit).sort(byDate);
 }
+
+/** Días sin actualizar los saldos a partir de los que se avisa. */
+export const STALE_BALANCE_DAYS = 15;
+
+/**
+ * Antigüedad de los saldos: días desde la actualización más vieja. null si no hay
+ * saldos; Infinity si alguno nunca registró fecha (versiones anteriores).
+ */
+export function balancesAgeDays(balances: { updatedAt?: string }[], now: Date): number | null {
+  if (balances.length === 0) return null;
+  let oldest = Infinity;
+  let anyMissing = false;
+  for (const b of balances) {
+    if (!b.updatedAt) { anyMissing = true; continue; }
+    oldest = Math.min(oldest, new Date(b.updatedAt).getTime());
+  }
+  if (anyMissing) return Infinity;
+  return Math.max(0, Math.floor((now.getTime() - oldest) / 86_400_000));
+}
+
+/**
+ * Gastos de este mes que ya vencieron y no están marcados como pagados. Al
+ * actualizar los saldos conviene marcarlos: si ya se pagaron, el saldo nuevo ya
+ * los descontó y no hay que restarlos de nuevo.
+ */
+export function overdueUnpaid(near: Projection, todayDay: number, cur: Currency): DatedItem[] {
+  const m = near.months.find((x) => x.period === near.todayPeriod);
+  if (!m) return [];
+  return monthItems(m, 'out', cur).filter((i) => !i.line.paid && i.day !== undefined && i.day < todayDay);
+}

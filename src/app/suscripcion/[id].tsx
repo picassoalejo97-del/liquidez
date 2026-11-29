@@ -4,7 +4,7 @@ import { newId } from '../../domain/factory';
 import { centsToInput } from '../../domain/money';
 import type { CardSubscription, Currency, Period } from '../../domain/types';
 import { useStore } from '../../state/store';
-import { Banner, Button, Card, Chips, Field, Muted, PeriodPicker, Screen, Title } from '../../ui/components';
+import { MoneyField, Banner, Button, Card, Chips, Field, Muted, PeriodPicker, Screen, Title } from '../../ui/components';
 import { colors } from '../../ui/theme';
 import { Errors, FormActions, hasErrors, isNew, requireCents, requireInt, requireText } from '../../ui/form';
 import { CURRENCY_OPTIONS } from '../../ui/labels';
@@ -62,7 +62,7 @@ export default function SubscriptionForm() {
         <CardPicker cards={cards} value={cardId} onChange={setCardId} error={errors.card} />
         <Field label="Nombre" value={name} onChangeText={setName} placeholder="Ej: Streaming, música, nube" error={errors.name} />
         <Chips label="Moneda" value={currency} onChange={setCurrency} options={CURRENCY_OPTIONS} />
-        <Field label={`Importe (${currency})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={errors.amount}
+        <MoneyField label={`Importe (${currency})`} value={amount} onChangeText={setAmount} error={errors.amount}
           hint={currency === 'USD' ? 'En dólares: se paga según cómo pagás los dólares de esta tarjeta.' : undefined} />
         <Chips label="Se cobra" value={frequency} onChange={setFrequency} options={[{ value: 'monthly', label: 'Todos los meses' }, { value: 'annual', label: 'Una vez al año' }]} />
         <Field label="Día del cobro" value={chargeDay} onChangeText={setChargeDay} keyboardType="number-pad" placeholder="Ej: 3" error={errors.chargeDay} />

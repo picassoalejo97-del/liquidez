@@ -4,7 +4,7 @@ import { newId } from '../../domain/factory';
 import { centsToInput, parseCents } from '../../domain/money';
 import type { Balance, BalanceKind, Currency } from '../../domain/types';
 import { useStore } from '../../state/store';
-import { Banner, Card, Chips, Field, Muted, Screen } from '../../ui/components';
+import { MoneyField, Banner, Card, Chips, Field, Muted, Screen } from '../../ui/components';
 import { Errors, FormActions, hasErrors, isNew, requireText } from '../../ui/form';
 import { BALANCE_KIND_LABEL, CURRENCY_OPTIONS } from '../../ui/labels';
 
@@ -29,6 +29,7 @@ export default function BalanceForm() {
       id: existing?.id ?? newId('bal'),
       name: requireText(name, e, 'name'),
       kind, currency, amountCents: cents ?? 0, isDemo: existing?.isDemo,
+      updatedAt: existing && existing.amountCents === cents && existing.currency === currency ? existing.updatedAt : new Date().toISOString(),
     };
     setErrors(e);
     if (hasErrors(e)) return;
@@ -44,7 +45,7 @@ export default function BalanceForm() {
         <Chips label="Tipo" value={kind} onChange={setKind}
           options={(Object.keys(BALANCE_KIND_LABEL) as BalanceKind[]).map((k) => ({ value: k, label: BALANCE_KIND_LABEL[k] }))} />
         <Chips label="Moneda" value={currency} onChange={setCurrency} options={CURRENCY_OPTIONS} />
-        <Field label={`Saldo actual (${currency})`} value={amount} onChangeText={setAmount} keyboardType="numbers-and-punctuation" error={errors.amount} />
+        <MoneyField label={`Saldo actual (${currency})`} value={amount} onChangeText={setAmount} allowNegative error={errors.amount} />
         <Muted>
           Cargá lo que tenés hoy. Si este mes ya cobraste o pagaste algo, marcalo como “ya ocurrió” en ese concepto para que no se cuente dos veces.
         </Muted>

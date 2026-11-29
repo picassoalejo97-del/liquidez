@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 import { formatMoney } from '../../domain/money';
 import { addMonths, capitalize, formatPeriodLong, formatPeriodShort } from '../../domain/period';
 import { negativeMonths } from '../../domain/projection';
-import { monthItems, untilNextPay, upcomingPayments } from '../../domain/today';
+import { balancesAgeDays, monthItems, STALE_BALANCE_DAYS, untilNextPay, upcomingPayments } from '../../domain/today';
 import { useStore } from '../../state/store';
 import { CurrencyToggle } from '../../ui/CurrencyToggle';
 import { Banner, Button, Card, Chips, Divider, Money, Muted, Row, Screen, Title } from '../../ui/components';
@@ -40,6 +40,8 @@ export default function Dashboard() {
   }
 
   const todayDay = new Date().getDate();
+  const balAge = balancesAgeDays(data.balances, new Date());
+  const ageText = balAge === null ? '' : balAge === Infinity ? 'sin fecha de actualización' : balAge === 0 ? 'actualizados hoy' : balAge === 1 ? 'actualizados ayer' : `actualizados hace ${balAge} días`;
   const thisMonth = near.months.find((m) => m.period === near.todayPeriod);
   const nextMonth = near.months.find((m) => m.period === addMonths(near.todayPeriod, 1));
   const until = untilNextPay(near, todayDay, cur);
@@ -91,6 +93,12 @@ export default function Dashboard() {
         </Card>
       ) : null}
 
+      {balAge !== null && balAge >= STALE_BALANCE_DAYS ? (
+        <Banner tone="warning" action={<Button small variant="secondary" title="Actualizar" onPress={() => router.push('/saldos')} />}>
+          {balAge === Infinity ? 'Confirmá tus saldos de hoy' : `Tus saldos tienen ${balAge} días`}: actualizalos para que «Te quedan» y la proyección sean precisos.
+        </Banner>
+      ) : null}
+
       {/* 1. Cuánto te queda hasta el próximo cobro */}
       <Card>
         {until.next ? (
@@ -103,6 +111,10 @@ export default function Dashboard() {
                 <Muted style={{ fontSize: 13, marginTop: 4 }}>
                   Saldo de hoy {formatMoney(until.balance!, cur, { decimals: false })} − falta pagar {formatMoney(until.pendingTotal, cur, { decimals: false })}
                 </Muted>
+                <Row style={{ marginTop: spacing.xs }}>
+                  <Muted style={{ fontSize: 12, flex: 1 }}>Saldos {ageText}</Muted>
+                  <Button small variant="ghost" title="Actualizar saldos" onPress={() => router.push('/saldos')} />
+                </Row>
               </>
             ) : (
               <>

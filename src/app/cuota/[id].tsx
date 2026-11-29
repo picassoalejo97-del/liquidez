@@ -8,7 +8,7 @@ import type { CardInstallment, Currency, FxChoice } from '../../domain/types';
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { CardPicker } from '../../ui/CardPicker';
 import { useStore } from '../../state/store';
-import { Banner, Card, Chips, Field, Muted, PeriodPicker, Screen } from '../../ui/components';
+import { MoneyField, Banner, Card, Chips, Field, Muted, PeriodPicker, Screen } from '../../ui/components';
 import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireInt, requireText } from '../../ui/form';
 import { CURRENCY_OPTIONS } from '../../ui/labels';
 
@@ -74,7 +74,7 @@ export default function InstallmentForm() {
           <FxChoicePicker label="¿Con qué dólar se paga?" value={fx} onChange={setFx}
             hint="Se pasa a pesos con la cotización actualizada de este dólar." />
         ) : null}
-        <Field label={`Importe de cada cuota (${currency})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={errors.amount} />
+        <MoneyField label={`Importe de cada cuota (${currency})`} value={amount} onChangeText={setAmount} error={errors.amount} />
         <Field label="Cantidad total de cuotas" value={total} onChangeText={setTotal} keyboardType="number-pad" placeholder="Ej: 12" error={errors.total} />
         <Field label="Cuotas ya pagadas" value={paid} onChangeText={setPaid} keyboardType="number-pad" error={errors.paid} />
         <PeriodPicker label={cardId ? 'Resumen en que se paga la próxima cuota (mes de vencimiento)' : 'Mes de la próxima cuota'} value={next} onChange={setNext} />

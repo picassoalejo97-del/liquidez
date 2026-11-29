@@ -1,6 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
-import { formatMoney } from '../domain/money';
+import { formatAmountInput, formatMoney } from '../domain/money';
 import { addMonths, formatPeriodLong } from '../domain/period';
 import type { Cents, Currency, Period, ValueStatus } from '../domain/types';
 import { colors, radius, spacing, statusStyle } from './theme';
@@ -76,6 +76,20 @@ export function Field({ label, hint, error, ...props }: TextInputProps & { label
   );
 }
 
+/** Campo de importe: separa miles mientras se escribe ("1.500.000,50"). */
+export function MoneyField({ value, onChangeText, allowNegative, ...props }: Omit<TextInputProps, 'value' | 'onChangeText'> & {
+  label: string; hint?: string; error?: string; value: string; onChangeText: (v: string) => void; allowNegative?: boolean;
+}) {
+  return (
+    <Field
+      {...props}
+      value={formatAmountInput(value, allowNegative)}
+      onChangeText={(v) => onChangeText(formatAmountInput(v, allowNegative))}
+      keyboardType={allowNegative ? 'numbers-and-punctuation' : 'decimal-pad'}
+    />
+  );
+}
+
 export function Chips<T extends string>({
   label, options, value, onChange, hint,
 }: { label?: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; hint?: string }) {
@@ -103,9 +117,18 @@ export function Chips<T extends string>({
   );
 }
 
+const MONTH_LABELS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+/** Mes con flechas; tocando el mes se abre una grilla para saltar directo a cualquier mes y año. */
 export function PeriodPicker({
   label, value, onChange, hint, onClear,
 }: { label: string; value: Period | undefined; onChange: (p: Period) => void; hint?: string; onClear?: () => void }) {
+  const [open, setOpen] = React.useState(false);
+  const [year, setYear] = React.useState(() => (value ? Number(value.slice(0, 4)) : new Date().getFullYear()));
+  const toggle = () => {
+    if (!open && value) setYear(Number(value.slice(0, 4)));
+    setOpen(!open);
+  };
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -114,11 +137,39 @@ export function PeriodPicker({
           <Pressable accessibilityLabel="Mes anterior" onPress={() => onChange(addMonths(value, -1))} style={styles.periodBtn}>
             <Text style={styles.periodArrow}>‹</Text>
           </Pressable>
-          <Text style={styles.periodText}>{formatPeriodLong(value)}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Elegir mes: ${formatPeriodLong(value)}`} onPress={toggle} style={styles.periodPress}>
+            <Text style={styles.periodText}>{formatPeriodLong(value)} {open ? '▴' : '▾'}</Text>
+          </Pressable>
           <Pressable accessibilityLabel="Mes siguiente" onPress={() => onChange(addMonths(value, 1))} style={styles.periodBtn}>
             <Text style={styles.periodArrow}>›</Text>
           </Pressable>
           {onClear ? <Button small variant="ghost" title="Quitar" onPress={onClear} /> : null}
+        </View>
+      ) : null}
+      {value && open ? (
+        <View style={styles.monthGrid}>
+          <View style={[styles.periodRow, { justifyContent: 'center', marginBottom: spacing.sm }]}>
+            <Pressable accessibilityLabel="Año anterior" onPress={() => setYear(year - 1)} style={styles.periodBtn}>
+              <Text style={styles.periodArrow}>‹</Text>
+            </Pressable>
+            <Text style={[styles.periodText, { minWidth: 80, fontWeight: '600' }]}>{year}</Text>
+            <Pressable accessibilityLabel="Año siguiente" onPress={() => setYear(year + 1)} style={styles.periodBtn}>
+              <Text style={styles.periodArrow}>›</Text>
+            </Pressable>
+          </View>
+          <View style={styles.monthCells}>
+            {MONTH_LABELS.map((m, i) => {
+              const p = `${year}-${String(i + 1).padStart(2, '0')}` as Period;
+              const active = p === value;
+              return (
+                <Pressable key={m} accessibilityRole="button" accessibilityState={{ selected: active }}
+                  onPress={() => { onChange(p); setOpen(false); }}
+                  style={[styles.monthCell, active && styles.chipActive]}>
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{m}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
       ) : null}
       {hint ? <Text style={styles.hint}>{hint}</Text> : null}
@@ -227,6 +278,10 @@ export const styles = StyleSheet.create({
   periodRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   periodBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
   periodArrow: { fontSize: 22, color: colors.primary, marginTop: -2 },
+  periodPress: { paddingVertical: 8, borderRadius: 8 },
+  monthGrid: { marginTop: spacing.sm, padding: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius, backgroundColor: '#fff' },
+  monthCells: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  monthCell: { width: '23%', flexGrow: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: '#fff' },
   periodText: { fontSize: 16, minWidth: 140, textAlign: 'center', color: colors.text, textTransform: 'capitalize' },
   badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
   badgeText: { fontSize: 12, fontWeight: '600' },

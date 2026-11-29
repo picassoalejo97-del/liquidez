@@ -7,7 +7,7 @@ import { addMonths, formatPeriodLong } from '../../domain/period';
 import type { Currency, Debt, FxChoice } from '../../domain/types';
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { useStore } from '../../state/store';
-import { Banner, Card, Chips, Field, Muted, PeriodPicker, Row, Screen } from '../../ui/components';
+import { MoneyField, Banner, Card, Chips, Field, Muted, PeriodPicker, Row, Screen } from '../../ui/components';
 import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireInt, requireText } from '../../ui/form';
 import { CURRENCY_OPTIONS } from '../../ui/labels';
 import { colors, spacing } from '../../ui/theme';
@@ -61,7 +61,7 @@ export default function DebtForm() {
           <FxChoicePicker label="¿Con qué dólar se paga?" value={fx} onChange={setFx}
             hint="Se pasa a pesos con la cotización actualizada de este dólar." />
         ) : null}
-        <Field label={`Importe de la cuota (${currency})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={errors.amount}
+        <MoneyField label={`Importe de la cuota (${currency})`} value={amount} onChangeText={setAmount} error={errors.amount}
           hint="El importe que te informa el banco. No se calculan intereses ni amortizaciones." />
         <Field label="Cuotas pendientes" value={remaining} onChangeText={setRemaining} keyboardType="number-pad" error={errors.remaining} />
         <PeriodPicker label="Próximo vencimiento" value={next} onChange={setNext} />

@@ -1,6 +1,6 @@
 import { emptyData } from '../factory';
 import { projectRange } from '../projection';
-import { nextIncome, untilNextPay, upcomingPayments } from '../today';
+import { balancesAgeDays, nextIncome, untilNextPay, upcomingPayments } from '../today';
 import type { AppData } from '../types';
 
 const NOV = '2026-11';
@@ -55,5 +55,15 @@ describe('este mes y próximo cobro', () => {
   test('próximos pagos grandes, ordenados por fecha', () => {
     const items = upcomingPayments(near(data()), 'ARS', 3);
     expect(items.map((i) => `${i.line.name} ${i.period}`)).toEqual(['Alquiler 2026-11', 'Préstamo 2026-11', 'Alquiler 2026-12']);
+  });
+});
+
+describe('antigüedad de los saldos', () => {
+  const now = new Date('2026-11-29T12:00:00Z');
+  test('sin saldos, sin fecha y con fechas', () => {
+    expect(balancesAgeDays([], now)).toBeNull();
+    expect(balancesAgeDays([{ updatedAt: '2026-11-28T12:00:00Z' }, {}], now)).toBe(Infinity);
+    expect(balancesAgeDays([{ updatedAt: '2026-11-28T12:00:00Z' }, { updatedAt: '2026-11-10T12:00:00Z' }], now)).toBe(19);
+    expect(balancesAgeDays([{ updatedAt: '2026-11-29T08:00:00Z' }], now)).toBe(0);
   });
 });
