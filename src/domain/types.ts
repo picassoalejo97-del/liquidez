@@ -229,6 +229,8 @@ export interface Settings {
   inflationSource?: 'auto' | 'manual';
   /** Último cálculo automático de la inflación. */
   inflationAuto?: InflationRef;
+  /** Mostrar el saldo acumulado proyectado (vista opcional; por defecto no). */
+  showAccumulated?: boolean;
 }
 
 /** Inflación por defecto calculada con datos del INDEC. */

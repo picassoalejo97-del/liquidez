@@ -16,13 +16,13 @@ const PAD_LEFT = 44;
  * borde punteado incluyen importes estimados. Línea: saldo acumulado, desde el mes
  * en curso (los meses pasados no tienen saldo). Una línea vertical marca "hoy".
  */
-export function LiquidityChart({ months, currency, onSelect, todayPeriod }: {
-  months: MonthProjection[]; currency: Currency; onSelect?: (p: Period) => void; todayPeriod?: Period;
+export function LiquidityChart({ months, currency, onSelect, todayPeriod, showBalance = false }: {
+  months: MonthProjection[]; currency: Currency; onSelect?: (p: Period) => void; todayPeriod?: Period; showBalance?: boolean;
 }) {
   const [width, setWidth] = useState(0);
   const results = months.map((m) => m.totals[currency].result);
   const balances = months.map((m) => m.totals[currency].balance);
-  const balancePoints = balances.map((b, i) => ({ b, i })).filter((p): p is { b: number; i: number } => p.b !== null);
+  const balancePoints = showBalance ? balances.map((b, i) => ({ b, i })).filter((p): p is { b: number; i: number } => p.b !== null) : [];
   const hasBalance = balancePoints.length > 0;
   const values = [...results, ...balancePoints.map((p) => p.b), 0];
   const max = Math.max(...values);

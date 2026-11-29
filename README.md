@@ -132,7 +132,8 @@ En el ingreso, con la regla **"Convenio / sindicato"**, se elige el convenio de 
 - **Próximos pagos:** los 5 pagos pendientes más grandes de este mes y el siguiente, ordenados por fecha. Los que ya vencieron y no están marcados se muestran como "Venció el N".
 - **Aviso** si algún mes proyectado queda con resultado o saldo negativo.
 - **Este mes:** pantalla para marcar gastos como pagados e ingresos como cobrados (`paidItems`). Lo marcado se toma como *real*: se supone que ya está reflejado en el saldo de hoy, así que no se vuelve a descontar.
-- **Liquidez proyectada:** por defecto la del próximo mes (ingresos, gastos, resultado y saldo al cierre), o el total del período elegido.
+- **Liquidez proyectada:** por defecto la del próximo mes (ingresos, gastos y resultado), o el total del período elegido.
+- **Saldo acumulado: vista opcional.** La app se enfoca en el mes a mes. El saldo acumulado proyectado (en Inicio, el gráfico, la tabla de Proyección y el detalle del mes) solo se muestra si se activa "Mostrar saldo acumulado". La preferencia se guarda en la cuenta.
 - Cuotas de tarjeta y préstamos tienen un **día de vencimiento** opcional. Al importar el resumen de la tarjeta se completa con el vencimiento leído del PDF.
 
 ## Período que se muestra

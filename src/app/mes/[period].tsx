@@ -58,7 +58,7 @@ export default function MonthDetail() {
         <StatusBreakdownView breakdown={t.expenseByStatus} currency={cur} />
         <Divider />
         <Row><Text style={{ fontWeight: '700', color: colors.text }}>Resultado mensual</Text><Money cents={t.result} currency={cur} colored sign style={{ fontSize: 18 }} /></Row>
-        {t.balance !== null ? (
+        {data.settings.showAccumulated && t.balance !== null ? (
           <Row style={{ marginTop: 6 }}><Text style={{ color: colors.text }}>Saldo acumulado al cierre</Text><Money cents={t.balance} currency={cur} colored /></Row>
         ) : null}
         {month.displayFx ? (

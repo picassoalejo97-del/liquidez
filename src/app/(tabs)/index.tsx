@@ -9,6 +9,7 @@ import { useStore } from '../../state/store';
 import { CurrencyToggle } from '../../ui/CurrencyToggle';
 import { Banner, Button, Card, Chips, Divider, Money, Muted, Row, Screen, Title } from '../../ui/components';
 import { LiquidityChart } from '../../ui/LiquidityChart';
+import { AccumulatedToggle } from '../../ui/AccumulatedToggle';
 import { RangePicker } from '../../ui/RangePicker';
 import { UsdSalaryCard } from '../../ui/UsdSalaryCard';
 import { colors, spacing } from '../../ui/theme';
@@ -17,6 +18,7 @@ export default function Dashboard() {
   const { data, projection, near, firstRun, hasDemo, loadDemo, clearDemo, startEmpty } = useStore();
   const cur = data.settings.displayCurrency;
   const [liqMode, setLiqMode] = useState<'next' | 'range'>('next');
+  const showAcc = !!data.settings.showAccumulated;
 
   if (firstRun) {
     return (
@@ -123,9 +125,9 @@ export default function Dashboard() {
       </Card>
 
       {/* 2. Aviso de meses en negativo */}
-      {neg.result.length || neg.balance.length ? (
+      {neg.result.length || (showAcc && neg.balance.length) ? (
         <Banner tone="danger" action={<Button small variant="secondary" title="Ver" onPress={() => router.push('/proyeccion')} />}>
-          {neg.balance.length
+          {showAcc && neg.balance.length
             ? `Tu saldo quedaría en negativo en ${neg.balance.map(formatPeriodShort).join(', ')}.`
             : `Gastarías más de lo que cobrás en ${neg.result.map(formatPeriodShort).join(', ')}.`}
         </Banner>
@@ -171,11 +173,13 @@ export default function Dashboard() {
         <Row style={{ marginTop: 4 }}><Text style={{ color: colors.text }}>Gastos</Text><Money cents={projected.expense} currency={cur} style={{ color: colors.expense }} /></Row>
         <Divider />
         <Row><Text style={{ color: colors.text, fontWeight: '700' }}>{liqMode === 'next' ? 'Resultado del mes' : 'Resultado del período'}</Text><Money cents={projected.result} currency={cur} colored sign style={{ fontSize: 18 }} /></Row>
-        {projected.balance !== null ? (
-          <Row style={{ marginTop: 6 }}><Text style={{ color: colors.text }}>{liqMode === 'next' ? 'Saldo al cierre' : 'Saldo al final'}</Text><Money cents={projected.balance} currency={cur} colored /></Row>
-        ) : (
-          <Muted style={{ fontSize: 12, marginTop: 6 }}>Cargá tus saldos de hoy para ver el saldo proyectado.</Muted>
-        )}
+        {showAcc ? (
+          projected.balance !== null ? (
+            <Row style={{ marginTop: 6 }}><Text style={{ color: colors.text }}>{liqMode === 'next' ? 'Saldo acumulado al cierre' : 'Saldo acumulado al final'}</Text><Money cents={projected.balance} currency={cur} colored /></Row>
+          ) : (
+            <Muted style={{ fontSize: 12, marginTop: 6 }}>Cargá tus saldos de hoy para ver el saldo acumulado.</Muted>
+          )
+        ) : null}
         {nextMonth && liqMode === 'next' ? (
           <View style={{ marginTop: spacing.sm }}>
             <Button small variant="ghost" title="Ver detalle del mes ›" onPress={() => router.push(`/mes/${nextMonth.period}`)} />
@@ -187,7 +191,8 @@ export default function Dashboard() {
       <Card>
         <Title>Liquidez mes a mes</Title>
         <RangePicker />
-        <LiquidityChart months={projection.months} currency={cur} todayPeriod={projection.todayPeriod} onSelect={(p) => router.push(`/mes/${p}`)} />
+        <AccumulatedToggle />
+        <LiquidityChart months={projection.months} currency={cur} todayPeriod={projection.todayPeriod} showBalance={showAcc} onSelect={(p) => router.push(`/mes/${p}`)} />
         <Muted style={{ marginTop: 6, fontSize: 12 }}>Tocá un mes del gráfico para ver su detalle.</Muted>
       </Card>
 

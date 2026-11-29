@@ -8,6 +8,7 @@ import { fxFor, projectRange } from '../../domain/projection';
 import { effectiveInflationPct } from '../../domain/inflation';
 import { useStore } from '../../state/store';
 import { CurrencyToggle } from '../../ui/CurrencyToggle';
+import { AccumulatedToggle } from '../../ui/AccumulatedToggle';
 import { RangePicker } from '../../ui/RangePicker';
 import { Banner, Button, Card, Field, Muted, Screen, StatusBadge, Title } from '../../ui/components';
 import { colors, spacing, statusStyle } from '../../ui/theme';
@@ -17,6 +18,7 @@ const FX_SOURCE = { current: 'hoy', manual: 'manual', projected: 'valor de hoy' 
 export default function Proyeccion() {
   const { data, projection: real, startPeriod, viewRange } = useStore();
   const cur = data.settings.displayCurrency;
+  const showAcc = !!data.settings.showAccumulated;
   const today = fxFor(data, data.settings.displayFx, real.todayPeriod, real.todayPeriod);
 
   // Simulación: solo en esta pantalla, no se guarda ni cambia el resto de la app.
@@ -37,6 +39,7 @@ export default function Proyeccion() {
       <Card>
         <Title>Período</Title>
         <RangePicker />
+        <AccumulatedToggle />
       </Card>
       <Card>
         <Title>Simular suba del dólar</Title>
@@ -56,8 +59,8 @@ export default function Proyeccion() {
         ) : null}
         {!hasUsd ? <Muted style={{ fontSize: 12 }}>No tenés ingresos ni gastos en dólares: la simulación solo cambia la vista en USD.</Muted> : null}
       </Card>
-      {!projection.hasInitialBalance ? (
-        <Banner tone="info">Sin saldos iniciales: se muestra el resultado de cada mes (ingresos menos gastos), sin saldo acumulado.</Banner>
+      {showAcc && !projection.hasInitialBalance ? (
+        <Banner tone="info">Sin saldos iniciales no hay saldo acumulado: cargá tus saldos de hoy en Supuestos.</Banner>
       ) : null}
 
       <Card>
@@ -68,7 +71,7 @@ export default function Proyeccion() {
           <Text style={[hdr, { flex: 1.4, textAlign: 'right' }]}>Ingresos</Text>
           <Text style={[hdr, { flex: 1.4, textAlign: 'right' }]}>Gastos</Text>
           <Text style={[hdr, { flex: 1.4, textAlign: 'right' }]}>Resultado</Text>
-          {projection.hasInitialBalance ? <Text style={[hdr, { flex: 1.4, textAlign: 'right' }]}>Saldo</Text> : null}
+          {showAcc && projection.hasInitialBalance ? <Text style={[hdr, { flex: 1.4, textAlign: 'right' }]}>Acumulado</Text> : null}
           <View style={{ width: 10 }} />
         </View>
         {projection.months.map((m) => {
@@ -87,8 +90,8 @@ export default function Proyeccion() {
               <Text style={[cell, { color: colors.income }]}>{formatPlain(t.income)}</Text>
               <Text style={[cell, { color: colors.expense }]}>{formatPlain(t.expense)}</Text>
               <Text style={[cell, { color: t.result < 0 ? colors.negative : colors.text, fontWeight: '700' }]}>{formatPlain(t.result)}</Text>
-              {t.balance !== null ? (
-                <Text style={[cell, { color: t.balance < 0 ? colors.negative : colors.primary, fontWeight: '700' }]}>{formatPlain(t.balance)}</Text>
+              {showAcc && projection.hasInitialBalance ? (
+                <Text style={[cell, { color: (t.balance ?? 0) < 0 ? colors.negative : colors.primary, fontWeight: '700' }]}>{t.balance !== null ? formatPlain(t.balance) : '—'}</Text>
               ) : null}
               <Text style={{ width: 10, color: statusStyle.estimated.color, textAlign: 'right' }}>{est ? '*' : ''}</Text>
             </Pressable>
