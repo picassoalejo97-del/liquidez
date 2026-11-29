@@ -31,10 +31,15 @@ export interface StatementItem {
   raw: string;
 }
 
+export interface DueDate {
+  period: Period;
+  day: number;
+}
+
 export interface ParsedStatement {
   brand?: string;
-  /** Mes de vencimiento del resumen, si se encontró. */
-  duePeriod?: Period;
+  /** Vencimiento (actual) del resumen, si se encontró. */
+  due?: DueDate;
   items: StatementItem[];
 }
 
@@ -45,9 +50,12 @@ const MONTHS: Record<string, number> = {
 const AMOUNT_RE = /-?\$?\s?\d{1,3}(?:\.\d{3})*,\d{2}-?/g;
 /** Marca explícita de cuota: C.05/12, CUOTA 05/12, CTA 5 DE 12, CUO 05/12. */
 const EXPLICIT_RE = /\b(?:C|CUOTA|CTA|CUO|CUOT)\.?\s*(\d{1,2})\s*(?:\/|DE)\s*(\d{1,2})\b/i;
+/** "9 de 12" (columna "Cuota" de algunos bancos). */
+const DE_RE = /(?<![\d/.,])(\d{1,2})\s+de\s+(\d{1,2})(?![\d/.,])/gi;
 /** "05/12" suelto (no parte de una fecha dd/mm/aa). */
 const BARE_RE = /(?<![\d/.,-])(\d{1,2})\/(\d{1,2})(?![\d/.,])/g;
-const SKIP_RE = /SALDO|TOTAL|PAGO|IMPUESTO|I\.?V\.?A\b|INTERES|PERCEP|SELLOS|DB\.?\s?RG|COMISI|L[IÍ]MITE|CIERRE|VENCIMIENTO|M[IÍ]NIMO|TASA|T\.?N\.?A|T\.?E\.?M|C\.?F\.?T/i;
+/** Líneas que no son compras. Palabras completas: "Merpago*tienda" no es "pago". */
+const SKIP_RE = /\b(?:SALDO|TOTAL|SU PAGO|PAGO EN|PAGOS|IMPUESTOS?|I\.?V\.?A|INTERES(?:ES)?|PERCEP\w*|SELLOS|DB\.?\s?RG|CR\.?\s?RG|COMISI\w*|L[IÍ]MITE|CIERRE|VENCIMIENTO|M[IÍ]NIMO|TASA|T\.?N\.?A|T\.?E\.?M|C\.?F\.?T\w*)\b/i;
 const DATE_PREFIX_RE = /^\s*(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{1,2}[./ -](?:ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)[a-z]*\.?[./ -]?\d{0,4}|\d{1,2}[./]\d{1,2})\s*/i;
 
 export function parseAmount(s: string): number | null {
@@ -68,6 +76,12 @@ export function findInstallment(text: string): { n: number; total: number; index
   const ok = (n: number, total: number) => total >= 2 && total <= 60 && n >= 1 && n <= total;
   const m = EXPLICIT_RE.exec(text);
   if (m && ok(Number(m[1]), Number(m[2]))) return { n: Number(m[1]), total: Number(m[2]), index: m.index, length: m[0].length };
+  // "9 de 12" después de la descripción.
+  for (const d of text.matchAll(DE_RE)) {
+    const n = Number(d[1]);
+    const total = Number(d[2]);
+    if ((d.index ?? 0) >= 6 && ok(n, total)) return { n, total, index: d.index ?? 0, length: d[0].length };
+  }
   // "NN/NN" suelto: se descarta si está al principio de la línea (suele ser la fecha de la compra).
   let found: { n: number; total: number; index: number; length: number } | null = null;
   for (const b of text.matchAll(BARE_RE)) {
@@ -94,28 +108,66 @@ export function prettyName(s: string): string {
   return s.toLowerCase().replace(/(^|[\s(/-])([a-záéíóúñ])/g, (_, a: string, b: string) => a + b.toUpperCase());
 }
 
-/** Posición horizontal de las columnas de pesos y dólares, si el resumen las tiene. */
-function findCurrencyColumns(rows: TextRow[]): { ars?: number; usd?: number } {
-  const cols: { ars?: number; usd?: number } = {};
-  for (const r of rows) {
-    for (const c of r.cells) {
-      const s = c.str.trim().toUpperCase();
-      if (cols.usd === undefined && /^(?:U\$S|USD|U\$D|D[OÓ]LARES)$/.test(s)) cols.usd = c.x;
-      if (cols.ars === undefined && /^(?:\$|PESOS|ARS)$/.test(s)) cols.ars = c.x;
-    }
+/**
+ * Columnas de pesos y dólares de una fila de encabezado ("PESOS | DÓLARES",
+ * "Monto en pesos | Monto en dólares"). Solo si la fila tiene las dos.
+ */
+function headerColumns(row: TextRow): { ars: number; usd: number } | null {
+  let ars: number | undefined;
+  let usd: number | undefined;
+  for (const c of row.cells) {
+    const s = c.str.trim().toUpperCase();
+    if (s.length > 25) continue; // textos largos (condiciones legales) no son encabezados
+    if (/^(?:U\$S|USD|U\$D|(?:MONTO |IMPORTE )?(?:EN )?D[OÓ]LARES)$/.test(s)) usd = c.x;
+    if (/^(?:\$|ARS|(?:MONTO |IMPORTE )?(?:EN )?PESOS)$/.test(s)) ars = c.x;
   }
-  return cols;
+  return ars !== undefined && usd !== undefined ? { ars, usd } : null;
 }
 
-export function findDuePeriod(text: string): Period | undefined {
-  const near = /(?:VENCIMIENTO|VTO\.?)(?:\s+ACTUAL)?[^0-9]{0,25}(\d{1,2})[./ -](\d{1,2}|[A-Za-z]{3,})[a-z]*[./ -](\d{2,4})/i.exec(text);
-  if (!near) return undefined;
-  const monthToken = near[2].toLowerCase();
-  const month = /^\d+$/.test(monthToken) ? Number(monthToken) : MONTHS[monthToken.slice(0, 3)];
-  let year = Number(near[3]);
+function parseDate(day: string, monthToken: string, yearToken: string): DueDate | undefined {
+  const mt = monthToken.toLowerCase();
+  const month = /^\d+$/.test(mt) ? Number(mt) : MONTHS[mt.slice(0, 3)];
+  let year = Number(yearToken);
   if (year < 100) year += 2000;
-  if (!month || month > 12 || year < 2000 || year > 2100) return undefined;
-  return makePeriod(year, month);
+  const d = Number(day);
+  if (!month || month > 12 || year < 2000 || year > 2100 || d < 1 || d > 31) return undefined;
+  return { period: makePeriod(year, month), day: d };
+}
+
+const DATE_RE = /^(\d{1,2})[./-](\d{1,2}|[A-Za-z]{3,})[./-](\d{2,4})$/;
+
+/** Vencimiento escrito en una línea: "VENCIMIENTO ACTUAL 10/12/26", "Vto. 08-Ene-27". */
+export function findDueInText(text: string): DueDate | undefined {
+  const m = /(?:VENCIMIENTO|VTO\.?)(?:\s+ACTUAL)?[^0-9]{0,25}(\d{1,2})[./ -](\d{1,2}|[A-Za-z]{3,})[a-z]*[./ -](\d{2,4})/i.exec(text);
+  return m ? parseDate(m[1], m[2], m[3]) : undefined;
+}
+
+/** Mantiene compatibilidad: solo el mes de vencimiento. */
+export function findDuePeriod(text: string): Period | undefined {
+  return findDueInText(text)?.period;
+}
+
+/**
+ * Vencimiento en tabla: encabezados "Vencimiento" + "actual" (en la misma columna,
+ * en la fila o en la de abajo) y la fecha debajo, en esa columna.
+ */
+export function findDueInTable(rows: TextRow[]): DueDate | undefined {
+  for (let i = 0; i < rows.length; i++) {
+    for (const head of rows[i].cells) {
+      if (!/^vencimiento$/i.test(head.str.trim()) && !/^vencimiento actual$/i.test(head.str.trim())) continue;
+      const isActual = /actual/i.test(head.str)
+        || rows.slice(i, i + 2).some((r) => r.cells.some((c) => /^actual$/i.test(c.str.trim()) && Math.abs(c.x - head.x) < 30));
+      if (!isActual) continue;
+      for (const r of rows.slice(i + 1, i + 5)) {
+        const cell = r.cells.filter((c) => DATE_RE.test(c.str.trim())).sort((a, b) => Math.abs(a.x - head.x) - Math.abs(b.x - head.x))[0];
+        if (cell && Math.abs(cell.x - head.x) < 45) {
+          const m = DATE_RE.exec(cell.str.trim())!;
+          return parseDate(m[1], m[2], m[3]);
+        }
+      }
+    }
+  }
+  return undefined;
 }
 
 export function findBrand(text: string): string | undefined {
@@ -127,9 +179,11 @@ export function findBrand(text: string): string | undefined {
 
 export function parseStatement(rows: TextRow[]): ParsedStatement {
   const all = rows.map(rowText).join('\n');
-  const cols = findCurrencyColumns(rows);
+  // Columnas de moneda del encabezado más cercano arriba de cada línea.
+  let cols: { ars: number; usd: number } | null = null;
   const items: StatementItem[] = [];
   for (const row of rows) {
+    cols = headerColumns(row) ?? cols;
     const text = rowText(row);
     const inst = findInstallment(text);
     if (!inst) continue;
@@ -144,17 +198,14 @@ export function parseStatement(rows: TextRow[]): ParsedStatement {
 
     // Moneda: por la columna en que está el importe; si no hay columnas, por la línea.
     let currency: Currency = /\b(?:U\$S|USD|U\$D)\b/i.test(text) ? 'USD' : 'ARS';
-    if (cols.usd !== undefined) {
-      const cell = [...row.cells].reverse().find((c) => c.str.includes(amountStr.replace(/^-|-$/g, '').replace('$', '').trim()));
-      if (cell) {
-        const dUsd = Math.abs(cell.x - cols.usd);
-        const dArs = cols.ars !== undefined ? Math.abs(cell.x - cols.ars) : Infinity;
-        currency = dUsd < dArs ? 'USD' : 'ARS';
-      }
+    if (cols) {
+      const c = cols;
+      const cell = [...row.cells].reverse().find((x) => x.str.includes(amountStr.replace(/^-|-$/g, '').replace('$', '').trim()));
+      if (cell) currency = Math.abs(cell.x - c.usd) < Math.abs(cell.x - c.ars) ? 'USD' : 'ARS';
     }
     items.push({ description: prettyName(description), installment: inst.n, total: inst.total, amountCents, currency, raw: text });
   }
-  return { brand: findBrand(all), duePeriod: findDuePeriod(all), items };
+  return { brand: findBrand(all), due: findDueInTable(rows) ?? findDueInText(all), items };
 }
 
 export interface ImportCandidate extends StatementItem {
@@ -176,23 +227,38 @@ export function markDuplicates(items: StatementItem[], existing: CardInstallment
 }
 
 /**
- * Convierte una línea del resumen en una compra en cuotas: la cuota que figura en
- * el resumen es la que se paga en el mes de vencimiento; las anteriores ya se pagaron.
+ * Convierte una línea del resumen en una compra en cuotas. La cuota que figura en
+ * el resumen se paga en el mes de vencimiento:
+ * - si el resumen todavía no se pagó, esa cuota es la próxima (vence ese mes);
+ * - si ya se pagó, esa cuota cuenta como pagada y la próxima va al mes siguiente.
+ * Devuelve null si con eso no queda ninguna cuota por pagar.
  */
-export function toInstallment(it: StatementItem, duePeriod: Period, card: string | undefined, id: string): CardInstallment {
+export function toInstallment(
+  it: StatementItem, duePeriod: Period, card: string | undefined, id: string, alreadyPaid = false,
+): CardInstallment | null {
+  const paid = alreadyPaid ? it.installment : it.installment - 1;
+  if (paid >= it.total) return null;
   return {
     id,
     description: it.description,
     installmentCents: it.amountCents,
     currency: it.currency,
     totalInstallments: it.total,
-    paidInstallments: it.installment - 1,
-    nextPeriod: duePeriod,
+    paidInstallments: paid,
+    nextPeriod: alreadyPaid ? addMonths(duePeriod, 1) : duePeriod,
     card: card?.trim() || undefined,
   };
 }
 
 /** Si el resumen no dice el vencimiento, se propone el mes que viene. */
 export function defaultDuePeriod(parsed: ParsedStatement, todayPeriod: Period): Period {
-  return parsed.duePeriod ?? addMonths(todayPeriod, 1);
+  return parsed.due?.period ?? addMonths(todayPeriod, 1);
+}
+
+/** ¿El vencimiento del resumen ya pasó? (Entonces se asume pagado.) */
+export function dueAlreadyPassed(due: DueDate | undefined, today: Date): boolean {
+  if (!due) return false;
+  const [y, m] = due.period.split('-').map(Number);
+  const dueDate = new Date(y, m - 1, due.day, 23, 59);
+  return dueDate.getTime() < today.getTime();
 }

@@ -4,7 +4,7 @@ import { Switch, Text, View } from 'react-native';
 import { newId } from '../domain/factory';
 import { centsToInput, formatMoney, parseCents } from '../domain/money';
 import { addMonths, formatPeriodLong } from '../domain/period';
-import { defaultDuePeriod, markDuplicates, parseStatement, toInstallment, type ImportCandidate } from '../domain/statement';
+import { defaultDuePeriod, dueAlreadyPassed, markDuplicates, parseStatement, toInstallment, type DueDate, type ImportCandidate } from '../domain/statement';
 import type { Currency, FxChoice } from '../domain/types';
 import { PDF_IMPORT_AVAILABLE, PdfPasswordError, pickPdfFile, readPdfRows } from '../pdf/readPdf';
 import { useStore } from '../state/store';
@@ -42,7 +42,8 @@ export default function ImportStatement() {
   const [due, setDue] = useState(addMonths(startPeriod, 1));
   const [card, setCard] = useState('');
   const [fx, setFx] = useState<FxChoice>(data.settings.displayFx);
-  const [detectedDue, setDetectedDue] = useState(false);
+  const [detectedDue, setDetectedDue] = useState<DueDate | undefined>();
+  const [alreadyPaid, setAlreadyPaid] = useState(false);
 
   const read = async (f: { name: string; data: ArrayBuffer }, pwd?: string) => {
     setBusy(true);
@@ -54,7 +55,8 @@ export default function ImportStatement() {
       const candidates = markDuplicates(parsed.items, data.installments);
       setDrafts(candidates.map(toDraft));
       setDue(defaultDuePeriod(parsed, startPeriod));
-      setDetectedDue(!!parsed.duePeriod);
+      setDetectedDue(parsed.due);
+      setAlreadyPaid(dueAlreadyPassed(parsed.due, new Date()));
       setCard(parsed.brand ?? '');
       setStep('review');
     } catch (e) {
@@ -84,7 +86,9 @@ export default function ImportStatement() {
 
   const update = (key: string, patch: Partial<Draft>) => setDrafts((ds) => ds.map((d) => (d.key === key ? { ...d, ...patch } : d)));
 
-  const selected = drafts.filter((d) => d.include);
+  /** Con este resumen ya pagado, la compra no tiene cuotas pendientes. */
+  const finished = (d: Draft) => alreadyPaid && Number(d.installment) >= Number(d.total);
+  const selected = drafts.filter((d) => d.include && !finished(d));
   const save = () => {
     const out = [];
     for (const d of selected) {
@@ -98,8 +102,9 @@ export default function ImportStatement() {
       if (cents === null || cents <= 0) return setError(`Revisá el importe de "${d.description}".`);
       const inst = toInstallment(
         { description: d.description.trim(), installment: n, total, amountCents: cents, currency: d.currency, raw: d.raw },
-        due, card, newId('ins'),
+        due, card, newId('ins'), alreadyPaid,
       );
+      if (!inst) continue;
       out.push(d.currency === 'USD' ? { ...inst, fx } : inst);
     }
     for (const inst of out) upsert('installments', inst);
@@ -164,8 +169,18 @@ export default function ImportStatement() {
               <>
                 <View style={{ marginTop: spacing.md }}>
                   <PeriodPicker label="Este resumen vence en" value={due} onChange={setDue}
-                    hint={`${detectedDue ? 'Lo leímos del resumen.' : 'No lo encontramos en el resumen: revisalo.'} La cuota que figura en el resumen se toma como la que pagás en ${formatPeriodLong(due)}; las anteriores, como ya pagadas.`} />
+                    hint={detectedDue ? `Lo leímos del resumen (vence el ${detectedDue.day}/${detectedDue.period.slice(5)}/${detectedDue.period.slice(0, 4)}).` : 'No lo encontramos en el resumen: revisalo.'} />
                 </View>
+                <Row style={{ marginBottom: spacing.xs }}>
+                  <Text style={{ color: colors.text, flex: 1 }}>Ya pagué este resumen</Text>
+                  <Switch value={alreadyPaid} onValueChange={setAlreadyPaid} accessibilityLabel="Ya pagué este resumen" />
+                </Row>
+                <Muted style={{ fontSize: 12, marginBottom: spacing.md }}>
+                  {alreadyPaid
+                    ? `La cuota de cada compra que figura en el resumen ya se pagó en ${formatPeriodLong(due)}; la próxima va en ${formatPeriodLong(addMonths(due, 1))}.`
+                    : `La cuota de cada compra que figura en el resumen se paga en ${formatPeriodLong(due)}; las anteriores ya se pagaron.`}
+                  {detectedDue && dueAlreadyPassed(detectedDue, new Date()) ? ' (El vencimiento ya pasó.)' : ''}
+                </Muted>
                 <Field label="Tarjeta (opcional)" value={card} onChangeText={setCard} placeholder="Ej: Visa Banco X" />
                 {drafts.some((d) => d.currency === 'USD') ? (
                   <FxChoicePicker label="Las compras en dólares se pasan a pesos con" value={fx} onChange={setFx} />
@@ -188,6 +203,7 @@ export default function ImportStatement() {
                     <Switch value={d.include} onValueChange={(v) => update(d.key, { include: v })} accessibilityLabel={`Importar ${d.description}`} />
                   </Row>
                   {d.duplicate ? <Text style={{ color: colors.warning, fontSize: 12 }}>Parece que ya está cargada. Por eso quedó destildada.</Text> : null}
+                  {d.include && finished(d) ? <Text style={{ color: colors.muted, fontSize: 12 }}>Con este resumen ya terminaste de pagarla: no queda nada por cargar.</Text> : null}
                   {d.include ? (
                     <View style={{ marginTop: spacing.sm }}>
                       <Field label="Descripción" value={d.description} onChangeText={(v) => update(d.key, { description: v })} />

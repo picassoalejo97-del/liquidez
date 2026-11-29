@@ -99,12 +99,13 @@ La interfaz, la persistencia y la lógica de cálculo están separadas. Las pant
 En Gastos → Cuotas de tarjeta → **"Importar desde resumen (PDF)"**. La carga manual sigue disponible.
 
 - **Privacidad:** el PDF se lee **en el dispositivo** con pdf.js (Mozilla), que se sirve como archivo estático de la propia app (`public/pdfjs/`). El archivo no se sube a ningún servidor ni se guarda. Si el PDF tiene contraseña (muchos bancos usan el DNI), se pide para abrirlo y tampoco se guarda.
-- **Qué detecta:** líneas con marca de cuota ("C.05/12", "CUOTA 05/12", "CTA 5 DE 12" o "05/12" suelto después de la descripción), con el importe de la cuota al final de la línea. Ignora fechas, saldos, pagos, impuestos y compras en un pago.
-- **Moneda:** si el resumen tiene columnas de pesos y dólares, la moneda sale de la columna del importe. Si no, se busca "USD" o "U$S" en la línea. Las compras en USD usan el dólar y la medida que se elijan al importar.
+- **Qué detecta:** líneas con marca de cuota ("C.05/12", "CUOTA 05/12", "CTA 5 DE 12", "9 de 12" en una columna "Cuota", o "05/12" suelto después de la descripción), con el importe de la cuota al final de la línea. Ignora fechas, saldos, pagos, impuestos y compras en un pago. Se probó con un resumen Visa real: detectó las 16 cuotas, y la proyección coincide con el cuadro "Próximas cuotas a vencer" del banco.
+- **¿Resumen ya pagado?** Si el vencimiento ya pasó, la app asume que el resumen se pagó: la cuota que figura cuenta como pagada y la próxima va al mes siguiente. Se puede cambiar en la revisión. El vencimiento se lee también de tablas ("Vencimiento actual").
+- **Moneda:** si el resumen tiene columnas de pesos y dólares ("PESOS / DÓLARES" o "Monto en pesos / Monto en dólares"), la moneda sale de la columna del importe, según el encabezado de tabla más cercano. Si no, se busca "USD" o "U$S" en la línea. Las compras en USD usan el dólar y la medida que se elijan al importar.
 - **Mes:** se lee el vencimiento del resumen; si no aparece, se propone el mes que viene y se puede cambiar. La cuota que figura en el resumen se toma como la que se paga ese mes; las anteriores, como ya pagadas.
 - **Revisión obligatoria:** antes de guardar se muestra todo lo detectado, con la línea original del resumen. Se puede corregir, destildar o volver a elegir otro PDF. Las compras que ya estaban cargadas se marcan como posibles duplicados y quedan destildadas.
 - **Limitaciones:**
-  - Cada banco arma el resumen distinto. La lectura se probó con resúmenes ficticios en formato Visa y Mastercard, todavía no con resúmenes reales.
+  - Cada banco arma el resumen distinto. Se probó con un resumen Visa real y con resúmenes ficticios en otros formatos; otros bancos pueden necesitar ajustes.
   - No lee PDFs escaneados (imágenes sin texto).
   - Por ahora está disponible solo en la **versión web**. En la app de celular se muestra un aviso y la opción de cargar a mano.
 - La lógica de lectura es pura y testeable (`src/domain/statement.ts`). Para actualizar pdf.js: `npm run pdfjs:copy`.
