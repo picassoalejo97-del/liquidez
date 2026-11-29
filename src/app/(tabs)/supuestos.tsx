@@ -3,15 +3,16 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { formatMoney, formatNumber, numberToInput, parseDecimal } from '../../domain/money';
 import { FX_CASA_LABEL } from '../../domain/assumptions';
+import { formatPeriodShort } from '../../domain/period';
 import { useStore } from '../../state/store';
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { AccountCard } from '../../ui/AccountCard';
-import { Button, Card, DemoBadge, Field, ListItem, Money, Muted, Screen, Title } from '../../ui/components';
+import { Button, Card, Chips, DemoBadge, Field, ListItem, Money, Muted, Screen, Title } from '../../ui/components';
 import { BALANCE_KIND_LABEL, formatQuoteDate } from '../../ui/labels';
 import { colors, spacing } from '../../ui/theme';
 
 export default function Supuestos() {
-  const { data, projection, updateSettings, hasDemo, loadDemo, clearDemo, resetAll, quotesStatus, quotesError, refreshQuotes } = useStore();
+  const { data, projection, updateSettings, hasDemo, loadDemo, clearDemo, resetAll, quotesStatus, quotesError, refreshQuotes, inflationError } = useStore();
   const [inflation, setInflation] = useState(numberToInput(data.settings.inflationMonthlyPct));
   const [inflErr, setInflErr] = useState<string>();
   const [confirmReset, setConfirmReset] = useState(false);
@@ -93,17 +94,41 @@ export default function Supuestos() {
 
       <Card>
         <Title>Inflación estimada</Title>
-        <Field
-          label="Aumento mensual estimado (%)"
-          value={inflation}
-          onChangeText={setInflation}
-          onBlur={saveInflation}
-          onSubmitEditing={saveInflation}
-          keyboardType="decimal-pad"
-          error={inflErr}
-          hint="Se aplica a los gastos fijos con regla “Evolución estimada”. Es un supuesto, no un dato oficial."
+        <Muted style={{ marginBottom: spacing.sm }}>Se aplica a los gastos fijos con regla «Evolución estimada».</Muted>
+        <Chips
+          value={data.settings.inflationSource === 'manual' ? 'manual' : 'auto'}
+          onChange={(v) => updateSettings({ inflationSource: v })}
+          options={[{ value: 'auto', label: 'Automática (INDEC)' }, { value: 'manual', label: 'A mano' }]}
         />
-        <Button small variant="secondary" title="Aplicar" onPress={saveInflation} />
+        {data.settings.inflationSource === 'manual' ? (
+          <>
+            <Field
+              label="Aumento mensual estimado (%)"
+              value={inflation}
+              onChangeText={setInflation}
+              onBlur={saveInflation}
+              onSubmitEditing={saveInflation}
+              keyboardType="decimal-pad"
+              error={inflErr}
+              hint="Es un supuesto, no un dato oficial."
+            />
+            <Button small variant="secondary" title="Aplicar" onPress={saveInflation} />
+          </>
+        ) : data.settings.inflationAuto ? (
+          <>
+            <Text style={{ color: colors.text }}>
+              Se usa <Text style={{ fontWeight: '700' }}>{formatNumber(data.settings.inflationAuto.monthlyPct)}% mensual</Text>.
+            </Text>
+            <Muted style={{ fontSize: 12, marginTop: 4 }}>
+              Es el promedio de la inflación interanual de los últimos 12 meses publicados ({formatPeriodShort(data.settings.inflationAuto.fromPeriod)} a {formatPeriodShort(data.settings.inflationAuto.toPeriod)}): {formatNumber(data.settings.inflationAuto.annualAvgPct)}% anual, que equivale a {formatNumber(data.settings.inflationAuto.monthlyPct)}% por mes. Fuente: INDEC, vía ArgentinaDatos. Se actualiza sola cuando hay un dato nuevo.
+            </Muted>
+            {inflationError ? <Muted style={{ fontSize: 12, color: colors.warning, marginTop: 4 }}>No se pudo actualizar ({inflationError}). Se usa el último valor.</Muted> : null}
+          </>
+        ) : (
+          <Muted style={{ color: colors.warning }}>
+            Todavía no se pudo obtener la inflación del INDEC{inflationError ? ` (${inflationError})` : ''}. Mientras tanto se usa {formatNumber(data.settings.inflationMonthlyPct)}% mensual; podés cargarla a mano.
+          </Muted>
+        )}
       </Card>
 
       <Card>

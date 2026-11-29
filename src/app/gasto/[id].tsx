@@ -6,6 +6,7 @@ import { centsToInput, formatNumber, numberToInput } from '../../domain/money';
 import { addMonths } from '../../domain/period';
 import type { Currency, ExpenseFrequency, ExpenseUpdateRule, FixedExpense, FxChoice } from '../../domain/types';
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
+import { effectiveInflationPct, usesAutoInflation } from '../../domain/inflation';
 import { useStore } from '../../state/store';
 import { Banner, Card, Chips, Field, Muted, PeriodPicker, Row, Screen, Title } from '../../ui/components';
 import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireInt, requireNumber, requireText } from '../../ui/form';
@@ -106,7 +107,7 @@ export default function FixedExpenseForm() {
           </>
         ) : null}
         {rule === 'inflation' ? (
-          <Muted>Usa la inflación mensual estimada de Supuestos (hoy {formatNumber(data.settings.inflationMonthlyPct)}%).</Muted>
+          <Muted>Usa la inflación mensual estimada de Supuestos (hoy {formatNumber(effectiveInflationPct(data.settings))}%{usesAutoInflation(data.settings) ? ', promedio del último año según el INDEC' : ''}).</Muted>
         ) : null}
       </Card>
 

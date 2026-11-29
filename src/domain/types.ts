@@ -196,6 +196,21 @@ export interface Settings {
   displayFx: FxChoice;
   /** Inflación mensual estimada (%) para gastos con "evolución estimada". */
   inflationMonthlyPct: number;
+  /** 'auto' (por defecto): promedio de la inflación interanual del último año (INDEC). 'manual': inflationMonthlyPct. */
+  inflationSource?: 'auto' | 'manual';
+  /** Último cálculo automático de la inflación. */
+  inflationAuto?: InflationRef;
+}
+
+/** Inflación por defecto calculada con datos del INDEC. */
+export interface InflationRef {
+  /** Promedio de la inflación interanual de los últimos 12 meses publicados (%). */
+  annualAvgPct: number;
+  /** Equivalente mensual compuesto (%). */
+  monthlyPct: number;
+  fromPeriod: Period;
+  toPeriod: Period;
+  computedAt: string;
 }
 
 export interface AppData {

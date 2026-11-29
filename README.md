@@ -161,7 +161,7 @@ En Gastos → Cuotas de tarjeta → **"Importar desde resumen (PDF)"**. La carga
    - Gastos fijos: mensual, bimestral, trimestral o anual.
    - No hay frecuencias quincenales ni aguinaldo como concepto especial (se puede cargar como ingreso de única vez).
 5. **"Sigue al dólar"** (ingreso en ARS indexado): el importe en pesos acompaña la variación de la cotización elegida desde el mes de inicio.
-6. **Inflación estimada:** un único % mensual configurable, usado por los gastos con regla "Evolución estimada".
+6. **Inflación estimada:** un único % mensual, usado por los gastos con regla "Evolución estimada". Por defecto es **automático**: el promedio de la inflación interanual del INDEC de los últimos 12 meses publicados, pasado a su equivalente mensual compuesto. Por ejemplo, de nov-2025 a oct-2026 el promedio es 32,83% anual, o sea 2,39% mensual. Se obtiene de ArgentinaDatos (`/v1/finanzas/indices/inflacionInteranual`), se consulta una vez por día y, si falla, se usa el último valor. En Supuestos se puede pasar a "A mano".
 7. **Cotización inicial vacía:**
    - En un arranque sin demo, la cotización empieza en 0 y la app pide configurarla.
    - Mientras tanto, la vista en pesos funciona y las conversiones a USD quedan en 0, con un aviso.

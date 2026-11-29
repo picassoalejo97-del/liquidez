@@ -3,6 +3,7 @@
  * inicial y devuelven la proyección. No dependen de la interfaz ni del almacenamiento.
  */
 import { agreementFactor, FX_CASA_LABEL, fxRateFor, inflationFactor, percentFactor, type FactorResult } from './assumptions';
+import { effectiveInflationPct } from './inflation';
 import { applyFactor, convert, sum } from './money';
 import { addMonths, comparePeriods, diffMonths, formatPeriodShort, periodRange } from './period';
 import type {
@@ -126,7 +127,7 @@ function fixedExpenseValue(data: AppData, e: FixedExpense, p: Period): NativeVal
     f = percentFactor(e.update, base.period, p);
     rule = 'Ajuste manual';
   } else if (e.update.type === 'inflation') {
-    f = inflationFactor(data.settings.inflationMonthlyPct, base.period, p);
+    f = inflationFactor(effectiveInflationPct(data.settings), base.period, p);
     rule = 'Evolución estimada';
   }
   return {

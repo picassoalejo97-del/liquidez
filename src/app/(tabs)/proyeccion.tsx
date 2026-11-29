@@ -5,6 +5,7 @@ import { formatNumber, formatPlain, parseDecimal } from '../../domain/money';
 import { formatPeriodShort } from '../../domain/period';
 import { fxChoiceLabel } from '../../domain/assumptions';
 import { fxFor, projectRange } from '../../domain/projection';
+import { effectiveInflationPct } from '../../domain/inflation';
 import { useStore } from '../../state/store';
 import { CurrencyToggle } from '../../ui/CurrencyToggle';
 import { RangePicker } from '../../ui/RangePicker';
@@ -103,7 +104,7 @@ export default function Proyeccion() {
             Dólar: cada ingreso o gasto en USD usa la cotización actualizada de hoy del dólar y la medida que elegiste en él. Para lo demás (saldos y vista en USD): <Text style={{ fontWeight: '700' }}>{fxChoiceLabel(data.settings.displayFx)}</Text>
             {today ? ` · hoy $ ${formatNumber(today.rate)}` : ' · sin datos'}.
           </Text>
-          <Text style={{ color: colors.text }}>Inflación estimada para gastos: {formatNumber(data.settings.inflationMonthlyPct)}% mensual</Text>
+          <Text style={{ color: colors.text }}>Inflación estimada para gastos: {formatNumber(effectiveInflationPct(data.settings))}% mensual</Text>
           {data.agreements.map((a) => (
             <Text key={a.id} style={{ color: colors.text }}>
               Convenio {a.name}: {a.increases.length} aumento(s) cargado(s)

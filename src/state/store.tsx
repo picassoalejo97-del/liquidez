@@ -1,6 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { fetchMarketQuotes } from '../cloud/dolarApi';
+import { fetchInflationDefault } from '../cloud/inflation';
+import { applyInflationRef } from '../domain/inflation';
 import { deleteMyAccount, deleteRemote, fetchRemote, pushRemote } from '../cloud/remote';
 import { decideInitial, shouldAdoptRemote, type LocalCache } from '../cloud/sync';
 import { demoData, emptyData, hasDemoData, removeDemoData } from '../domain/factory';
@@ -55,6 +57,8 @@ interface StoreValue {
   quotesError?: string;
   /** Última consulta exitosa a la fuente de cotizaciones (en esta sesión). */
   quotesCheckedAt?: string;
+  /** Error al obtener la inflación del INDEC (se usa el último valor guardado). */
+  inflationError?: string;
   refreshQuotes(): void;
 }
 
@@ -80,6 +84,8 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   const [quotesCheckedAt, setQuotesCheckedAt] = useState<string>();
   const lastQuotesFetch = useRef(0);
   const firstRunRef = useRef(false);
+  const [inflationError, setInflationError] = useState<string>();
+  const inflationCheckedOn = useRef<string>('');
   useEffect(() => { firstRunRef.current = firstRun; }, [firstRun]);
 
   // Estado de sincronización que no necesita re-render.
@@ -242,6 +248,19 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       setQuotesError(e instanceof Error ? e.message : String(e));
       setQuotesStatus('error');
     }
+    // Inflación del INDEC: una vez por día (o al tocar "Actualizar").
+    const today = new Date().toDateString();
+    if (!force && inflationCheckedOn.current === today) return;
+    inflationCheckedOn.current = today;
+    try {
+      const ref = await fetchInflationDefault();
+      if (!alive.current) return;
+      if (firstRunRef.current) setData((prev) => applyInflationRef(prev, ref) ?? prev);
+      else commit((d) => applyInflationRef(d, ref));
+      setInflationError(undefined);
+    } catch (e) {
+      if (alive.current) setInflationError(e instanceof Error ? e.message : String(e));
+    }
   }, [commit]);
 
   // Consultar cotizaciones al abrir y al volver a la app (como mucho cada 15 minutos).
@@ -317,9 +336,9 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     retryLoad: () => setLoadAttempt((n) => n + 1),
     syncNow: () => { void push(); },
     updateQuote: (quote) => commit((d) => ({ ...d, fxQuotes: d.fxQuotes.map((q) => (q.casa === quote.casa ? quote : q)) })),
-    quotesStatus, quotesError, quotesCheckedAt,
+    quotesStatus, quotesError, quotesCheckedAt, inflationError,
     refreshQuotes: () => { void refreshQuotes(true); },
-  }), [status, error, syncStatus, syncError, firstRun, data, startPeriod, commit, userId, push, quotesStatus, quotesError, quotesCheckedAt, refreshQuotes, customRange]);
+  }), [status, error, syncStatus, syncError, firstRun, data, startPeriod, commit, userId, push, quotesStatus, quotesError, quotesCheckedAt, inflationError, refreshQuotes, customRange]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
