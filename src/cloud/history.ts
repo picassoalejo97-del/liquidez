@@ -5,7 +5,7 @@
  * tendencia calculada.
  */
 import { FX_CASAS, TREND_WINDOWS } from '../domain/assumptions';
-import { computeTrend, minusMonths, type HistoryPoint, type TrendsByCasa } from '../domain/trend';
+import { computeTypicalTrend, minusMonths, type HistoryPoint, type TrendsByCasa } from '../domain/trend';
 import type { FxCasa, FxTrend, TrendWindow } from '../domain/types';
 
 const BASE = 'https://api.argentinadatos.com/v1/cotizaciones/dolares';
@@ -38,17 +38,24 @@ export function todayIso(now = new Date()): string {
 
 export async function fetchTrends(today = todayIso()): Promise<TrendsByCasa> {
   const out: TrendsByCasa = {};
-  await Promise.all(FX_CASAS.map(async (casa) => {
+  const maxWindow = Math.max(...TREND_WINDOWS);
+  // De a una cotización por vez para no saturar la fuente (13 consultas cada una).
+  for (const casa of FX_CASAS) {
     const last = await pointOnOrBefore(casa, today);
-    if (!last) return;
+    if (!last) continue;
+    // Un punto por mes hacia atrás: monthly[k] = hace k meses.
+    const monthly = await Promise.all(
+      Array.from({ length: maxWindow + 1 }, (_, k) => (k === 0 ? Promise.resolve(last) : pointOnOrBefore(casa, minusMonths(last.fecha, k)))),
+    );
     const byWindow: Partial<Record<TrendWindow, FxTrend>> = {};
-    await Promise.all(TREND_WINDOWS.map(async (w) => {
-      const from = await pointOnOrBefore(casa, minusMonths(last.fecha, w));
-      const t = from ? computeTrend(from, last) : null;
+    for (const w of TREND_WINDOWS) {
+      const pts = monthly.slice(0, w + 1);
+      if (pts.some((p) => !p)) continue;
+      const t = computeTypicalTrend((pts as HistoryPoint[]).slice().reverse());
       if (t) byWindow[w] = t;
-    }));
+    }
     out[casa] = byWindow;
-  }));
+  }
   if (Object.values(out).every((t) => !t || Object.keys(t).length === 0)) {
     throw new Error('No se pudo obtener el historial de cotizaciones');
   }

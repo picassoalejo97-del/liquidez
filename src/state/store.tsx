@@ -239,7 +239,10 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     }
     // Tendencia histórica: se recalcula una vez por día (o al tocar "Actualizar").
     const today = todayIso();
-    const stale = dataRef.current.fxQuotes.some((q) => !q.trendsComputedAt || todayIso(new Date(q.trendsComputedAt)) !== today);
+    const stale = dataRef.current.fxQuotes.some((q) =>
+      !q.trendsComputedAt || todayIso(new Date(q.trendsComputedAt)) !== today
+      // tendencias calculadas con el método anterior (promedio compuesto)
+      || Object.values(q.trends ?? {}).some((t) => t?.method !== 'median'));
     if (!force && !stale) return;
     try {
       const trends = await fetchTrends(today);

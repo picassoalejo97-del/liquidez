@@ -149,7 +149,8 @@ La interfaz, la persistencia y la lógica de cálculo están separadas. Las pant
   - Se consultan al abrir la app y al volver a ella, como mucho cada 15 minutos, además del botón "Actualizar".
   - Se consultan todos los días: al abrir la app y al volver a ella. Los fines de semana y feriados la fuente devuelve el último valor hábil.
 - **Tendencia histórica:** los meses futuros de cada dólar se proyectan con su propia tendencia, calculada con el historial de **ArgentinaDatos** (https://api.argentinadatos.com/v1/cotizaciones/dolares/{casa}/{AAAA}/{MM}/{DD}), un servicio público y gratuito.
-  - Es la variación mensual promedio compuesta del promedio entre compra y venta, en los últimos 3, 6 o 12 meses. Se elige en Supuestos; por defecto son 6 meses.
+  - Es la **variación mensual típica**: se toma el promedio entre compra y venta al cierre de cada mes, se calcula la variación de cada mes y se usa la **mediana** de las variaciones de los últimos 3, 6 o 12 meses. La ventana se elige en Supuestos; por defecto son 6 meses.
+  - Con la mediana, los saltos aislados (devaluaciones) no arrastran la tendencia. Por ejemplo, un mes con +50% entre otros de +2% deja la tendencia en alrededor de 2%, mientras que el promedio la hubiera llevado a más de 5%.
   - Se recalcula una vez por día. Si la fuente falla, se usa la última tendencia calculada.
   - Para cada dólar se puede pasar a "Porcentaje a mano". También se pueden fijar compra y venta de cualquier mes; los meses siguientes se proyectan desde ahí.
   - Es una estimación basada en el pasado: no anticipa cambios bruscos de la política cambiaria, y se muestra siempre como *estimado*.

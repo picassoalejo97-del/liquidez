@@ -144,13 +144,16 @@ export default function QuoteScreen() {
                       <Text style={{ color: active ? colors.primary : colors.text, fontWeight: '700' }}>{t.monthlyPct >= 0 ? '+' : ''}{formatNumber(t.monthlyPct)}% por mes</Text>
                     </Row>
                     <Muted style={{ fontSize: 12 }}>
-                      De $ {formatNumber(t.fromValue)} ({formatIsoDate(t.fromDate)}) a $ {formatNumber(t.toValue)} ({formatIsoDate(t.toDate)}), promedio entre compra y venta.
+                      Mes a mes: {(t.monthlyChanges ?? []).map((c) => `${c >= 0 ? '+' : ''}${formatNumber(c, 1)}%`).join(' · ')}
+                    </Muted>
+                    <Muted style={{ fontSize: 12 }}>
+                      De $ {formatNumber(t.fromValue)} ({formatIsoDate(t.fromDate)}) a $ {formatNumber(t.toValue)} ({formatIsoDate(t.toDate)}).
                     </Muted>
                   </View>
                 );
               })}
               <Muted style={{ fontSize: 12, marginTop: spacing.sm }}>
-                Fuente: ArgentinaDatos (argentinadatos.com). Se recalcula todos los días. Es una estimación basada en el pasado: no anticipa cambios bruscos de la política cambiaria.
+                Se usa la variación típica: la mediana de las variaciones de cada mes, sobre el promedio entre compra y venta. Así, un salto aislado (por ejemplo, una devaluación) no arrastra la proyección. Fuente: ArgentinaDatos (argentinadatos.com), se recalcula todos los días. Es una estimación basada en el pasado: no anticipa cambios bruscos de la política cambiaria.
                 {quote.trendsComputedAt ? ` Calculada el ${formatQuoteDate(quote.trendsComputedAt)}.` : ''}
               </Muted>
             </>

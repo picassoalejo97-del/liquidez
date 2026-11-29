@@ -1,21 +1,55 @@
 import { effectiveChange } from '../assumptions';
 import { emptyData } from '../factory';
 import { projectLiquidity } from '../projection';
-import { applyTrends, computeTrend, minusMonths } from '../trend';
-import type { FxQuote } from '../types';
+import { applyTrends, computeTypicalTrend, median, minusMonths, type HistoryPoint } from '../trend';
+import type { FxQuote, FxTrend } from '../types';
 
-describe('tendencia histórica', () => {
-  test('variación mensual compuesta sobre el promedio de compra y venta', () => {
-    // promedio 1000 → 1210 en 60 días (1,97 meses)
-    const t = computeTrend({ fecha: '2026-01-01', compra: 990, venta: 1010 }, { fecha: '2026-03-02', compra: 1200, venta: 1220 })!;
+/** Puntos mensuales a partir de valores (compra = venta = valor). */
+const series = (values: number[]): HistoryPoint[] =>
+  values.map((v, i) => ({ fecha: `2026-${String(i + 1).padStart(2, '0')}-15`, compra: v, venta: v }));
+
+const trend = (monthlyPct: number): FxTrend => ({
+  method: 'median', monthlyPct, monthlyChanges: [], fromDate: 'a', fromValue: 1, toDate: 'b', toValue: 1,
+});
+
+describe('tendencia histórica (variación típica)', () => {
+  test('mediana', () => {
+    expect(median([3, 1, 2])).toBe(2);
+    expect(median([4, 1, 3, 2])).toBe(2.5);
+  });
+
+  test('con subas parejas da esa suba', () => {
+    const t = computeTypicalTrend(series([1000, 1020, 1040.4, 1061.21]))!;
+    expect(t.monthlyPct).toBe(2);
+    expect(t.monthlyChanges).toEqual([2, 2, 2]);
+    expect(t).toMatchObject({ method: 'median', fromValue: 1000, toValue: 1061.21 });
+  });
+
+  test('una devaluación aislada no arrastra la tendencia', () => {
+    // +2%, +2%, +50% (devaluación), +2%, +2%, +2%
+    const v = [1000];
+    for (const c of [2, 2, 50, 2, 2, 2]) v.push(v[v.length - 1] * (1 + c / 100));
+    const t = computeTypicalTrend(series(v))!;
+    expect(t.monthlyPct).toBe(2);
+    expect(Math.max(...t.monthlyChanges)).toBe(50);
+    // el promedio compuesto hubiera dado más del 8% mensual
+    const compound = (Math.pow(v[6] / v[0], 1 / 6) - 1) * 100;
+    expect(compound).toBeGreaterThan(8);
+  });
+
+  test('usa el promedio entre compra y venta', () => {
+    const t = computeTypicalTrend([
+      { fecha: '2026-01-15', compra: 990, venta: 1010 },
+      { fecha: '2026-02-15', compra: 1090, venta: 1110 },
+      { fecha: '2026-03-15', compra: 1200, venta: 1220 },
+    ])!;
     expect(t.fromValue).toBe(1000);
-    expect(t.toValue).toBe(1210);
-    expect(t.monthlyPct).toBe(10.15); // 60 días = 1,97 meses
+    expect(t.monthlyChanges).toEqual([10, 10]);
   });
 
   test('sin datos suficientes no calcula', () => {
-    expect(computeTrend({ fecha: '2026-01-01', compra: 1, venta: 1 }, { fecha: '2026-01-05', compra: 2, venta: 2 })).toBeNull();
-    expect(computeTrend({ fecha: '2026-01-01', compra: 0, venta: 0 }, { fecha: '2026-06-01', compra: 2, venta: 2 })).toBeNull();
+    expect(computeTypicalTrend(series([1000, 1010]))).toBeNull();
+    expect(computeTypicalTrend(series([0, 1000, 1010]))).toBeNull();
   });
 
   test('restar meses respeta fin de mes', () => {
@@ -26,10 +60,7 @@ describe('tendencia histórica', () => {
 
   const quote = (patch: Partial<FxQuote>): FxQuote => ({
     casa: 'blue', current: { compra: 1000, venta: 1000 }, source: 'api', monthlyChangePct: 1, overrides: {},
-    trends: {
-      3: { monthlyPct: 3, fromDate: 'a', fromValue: 1, toDate: 'b', toValue: 1 },
-      6: { monthlyPct: 2, fromDate: 'a', fromValue: 1, toDate: 'b', toValue: 1 },
-    },
+    trends: { 3: trend(3), 6: trend(2) },
     ...patch,
   });
 
@@ -54,7 +85,7 @@ describe('tendencia histórica', () => {
 
   test('guardar tendencias solo cambia los datos si hay algo nuevo', () => {
     const d = emptyData();
-    const trends = { oficial: { 6: { monthlyPct: 2, fromDate: 'a', fromValue: 1, toDate: 'b', toValue: 2 } } };
+    const trends = { oficial: { 6: trend(2) } };
     const a = applyTrends(d, trends, 'now')!;
     expect(a.fxQuotes[0].trends?.[6]?.monthlyPct).toBe(2);
     expect(applyTrends(a, trends, 'later')).toBeNull();

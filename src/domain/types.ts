@@ -176,9 +176,15 @@ export interface FxQuote {
 /** Ventanas de la tendencia histórica, en meses. */
 export type TrendWindow = 3 | 6 | 12;
 
-/** Variación mensual promedio compuesta entre dos fechas (sobre el promedio de compra y venta). */
+/**
+ * Variación mensual típica: la mediana de las variaciones de cada mes (sobre el
+ * promedio de compra y venta). Un salto aislado, como una devaluación, casi no la mueve.
+ */
 export interface FxTrend {
+  method: 'median';
   monthlyPct: number;
+  /** Variación (%) de cada mes de la ventana, del más viejo al más reciente. */
+  monthlyChanges: number[];
   fromDate: string;
   fromValue: number;
   toDate: string;
