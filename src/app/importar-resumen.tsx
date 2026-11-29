@@ -1,16 +1,16 @@
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
-import { CARD_FX_DEFAULT } from '../domain/assumptions';
+import { cardBill, findStatement, guessClosingDay, reconcileInstallments } from '../domain/cards';
 import { newId } from '../domain/factory';
 import { centsToInput, formatMoney, parseCents } from '../domain/money';
 import { addMonths, formatPeriodLong } from '../domain/period';
-import { defaultDuePeriod, dueAlreadyPassed, markDuplicates, parseStatement, toInstallment, type DueDate, type ImportCandidate } from '../domain/statement';
-import type { Currency, FxChoice } from '../domain/types';
+import { defaultDuePeriod, dueAlreadyPassed, parseStatement, type DueDate, type StatementItem } from '../domain/statement';
+import type { CardStatement, CreditCard, Currency } from '../domain/types';
+import { CardPicker } from '../ui/CardPicker';
 import { PDF_IMPORT_AVAILABLE, PdfPasswordError, pickPdfFile, readPdfRows } from '../pdf/readPdf';
 import { useStore } from '../state/store';
 import { Banner, Button, Card, Chips, Divider, Field, Muted, PeriodPicker, Row, Screen, Title } from '../ui/components';
-import { FxChoicePicker } from '../ui/FxChoicePicker';
 import { CURRENCY_OPTIONS } from '../ui/labels';
 import { colors, spacing } from '../ui/theme';
 
@@ -23,17 +23,38 @@ interface Draft {
   total: string;
   amount: string;
   currency: Currency;
-  duplicate: boolean;
   raw: string;
 }
 
-const toDraft = (c: ImportCandidate, i: number): Draft => ({
-  key: `${i}`, include: !c.duplicateOf, description: c.description, installment: String(c.installment), total: String(c.total),
-  amount: centsToInput(c.amountCents), currency: c.currency, duplicate: !!c.duplicateOf, raw: c.raw,
+const toDraft = (c: StatementItem, i: number): Draft => ({
+  key: `${i}`, include: true, description: c.description, installment: String(c.installment), total: String(c.total),
+  amount: centsToInput(c.amountCents), currency: c.currency, raw: c.raw,
 });
 
+const NEW_CARD = '__new';
+
+/** Filas válidas como compras del resumen (o un mensaje de error). */
+function toItems(ds: Draft[]): StatementItem[] | string {
+  const out: StatementItem[] = [];
+  for (const d of ds) {
+    if (!d.include) continue;
+    const n = Number(d.installment);
+    const total = Number(d.total);
+    const cents = parseCents(d.amount);
+    if (!d.description.trim()) return 'Hay una compra sin descripción.';
+    if (!Number.isInteger(n) || !Number.isInteger(total) || total < 1 || n < 1 || n > total) {
+      return `Revisá la cuota de "${d.description}": tiene que ser un número entre 1 y el total.`;
+    }
+    if (cents === null || cents <= 0) return `Revisá el importe de "${d.description}".`;
+    out.push({ description: d.description.trim(), installment: n, total, amountCents: cents, currency: d.currency, raw: d.raw });
+  }
+  return out;
+}
+
 export default function ImportStatement() {
-  const { data, startPeriod, upsert } = useStore();
+  const { cardId: paramCard } = useLocalSearchParams<{ cardId?: string }>();
+  const { data, startPeriod, upsert, saveStatement } = useStore();
+  const cards = data.cards ?? [];
   const [file, setFile] = useState<{ name: string; data: ArrayBuffer } | null>(null);
   const [step, setStep] = useState<'pick' | 'password' | 'review'>('pick');
   const [password, setPassword] = useState('');
@@ -41,9 +62,13 @@ export default function ImportStatement() {
   const [error, setError] = useState<string>();
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [due, setDue] = useState(addMonths(startPeriod, 1));
-  const [card, setCard] = useState('');
-  // Las compras en dólares con tarjeta se pagan en pesos al dólar tarjeta.
-  const [fx, setFx] = useState<FxChoice>(CARD_FX_DEFAULT);
+  const [cardId, setCardId] = useState(paramCard ?? (cards.length === 1 ? cards[0].id : ''));
+  const [newName, setNewName] = useState('');
+  const [newClosing, setNewClosing] = useState('');
+  const [newDue, setNewDue] = useState('');
+  const [totalArs, setTotalArs] = useState('');
+  const [totalUsd, setTotalUsd] = useState('');
+  const [totalsFound, setTotalsFound] = useState(false);
   const [detectedDue, setDetectedDue] = useState<DueDate | undefined>();
   const [alreadyPaid, setAlreadyPaid] = useState(false);
 
@@ -54,12 +79,21 @@ export default function ImportStatement() {
       // pdf.js puede consumir el buffer: se le pasa una copia para poder reintentar con contraseña.
       const rows = await readPdfRows(f.data.slice(0), pwd);
       const parsed = parseStatement(rows);
-      const candidates = markDuplicates(parsed.items, data.installments);
-      setDrafts(candidates.map(toDraft));
+      setDrafts(parsed.items.map(toDraft));
       setDue(defaultDuePeriod(parsed, startPeriod));
       setDetectedDue(parsed.due);
       setAlreadyPaid(dueAlreadyPassed(parsed.due, new Date()));
-      setCard(parsed.brand ?? '');
+      setTotalArs(parsed.totals ? centsToInput(parsed.totals.ars) : '');
+      setTotalUsd(parsed.totals ? centsToInput(parsed.totals.usd) : '');
+      setTotalsFound(!!parsed.totals);
+      // Tarjeta: la que se eligió antes, la única, o una con la marca del resumen.
+      if (!paramCard) {
+        const byBrand = parsed.brand ? cards.filter((c) => c.name.toLowerCase().includes(parsed.brand!.toLowerCase())) : [];
+        setCardId(cards.length === 1 ? cards[0].id : byBrand.length === 1 ? byBrand[0].id : cards.length === 0 ? NEW_CARD : '');
+      }
+      setNewName(parsed.brand ?? '');
+      setNewDue(parsed.due ? String(parsed.due.day) : '');
+      setNewClosing(parsed.due ? String(guessClosingDay(parsed.due.day)) : '');
       setStep('review');
     } catch (e) {
       if (e instanceof PdfPasswordError) {
@@ -90,26 +124,46 @@ export default function ImportStatement() {
 
   /** Con este resumen ya pagado, la compra no tiene cuotas pendientes. */
   const finished = (d: Draft) => alreadyPaid && Number(d.installment) >= Number(d.total);
-  const selected = drafts.filter((d) => d.include && !finished(d));
+  const selected = drafts.filter((d) => d.include);
+  const card = cards.find((c) => c.id === cardId);
+  const items = toItems(drafts);
+  const rec = card && typeof items !== 'string'
+    ? reconcileInstallments(data.installments, items, card.id, due, alreadyPaid, detectedDue?.day, () => 'preview')
+    : null;
+  const estimated = card && !findStatement(data, card.id, due) ? cardBill(data, card, due, startPeriod) : null;
+  const previous = card ? findStatement(data, card.id, due) : undefined;
+
   const save = () => {
-    const out = [];
-    for (const d of selected) {
-      const n = Number(d.installment);
-      const total = Number(d.total);
-      const cents = parseCents(d.amount);
-      if (!d.description.trim()) return setError('Hay una compra sin descripción.');
-      if (!Number.isInteger(n) || !Number.isInteger(total) || total < 1 || n < 1 || n > total) {
-        return setError(`Revisá la cuota de "${d.description}": tiene que ser un número entre 1 y el total.`);
+    setError(undefined);
+    if (typeof items === 'string') return setError(items);
+    const ars = totalArs.trim() ? parseCents(totalArs) : 0;
+    const usd = totalUsd.trim() ? parseCents(totalUsd) : 0;
+    if (ars === null || ars < 0 || usd === null || usd < 0) return setError('Revisá el total del resumen.');
+    let target = card;
+    if (cardId === NEW_CARD) {
+      const closing = Number(newClosing);
+      const dueDay = Number(newDue);
+      if (!newName.trim()) return setError('Poné un nombre para la tarjeta.');
+      if (!Number.isInteger(closing) || closing < 1 || closing > 31 || !Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) {
+        return setError('Revisá el día de cierre y de vencimiento de la tarjeta (entre 1 y 31).');
       }
-      if (cents === null || cents <= 0) return setError(`Revisá el importe de "${d.description}".`);
-      const inst = toInstallment(
-        { description: d.description.trim(), installment: n, total, amountCents: cents, currency: d.currency, raw: d.raw },
-        due, card, newId('ins'), alreadyPaid, detectedDue?.day,
-      );
-      if (!inst) continue;
-      out.push(d.currency === 'USD' ? { ...inst, fx } : inst);
+      target = { id: newId('card'), name: newName.trim(), closingDay: closing, dueDay, usdPayment: 'pesos' } satisfies CreditCard;
+      upsert('cards', target);
     }
-    for (const inst of out) upsert('installments', inst);
+    if (!target) return setError('Elegí a qué tarjeta corresponde el resumen.');
+    const r = reconcileInstallments(data.installments, items, target.id, due, alreadyPaid, detectedDue?.day, () => newId('ins'));
+    const statement: CardStatement = {
+      id: newId('stm'),
+      cardId: target.id,
+      period: due,
+      dueDay: detectedDue?.period === due ? detectedDue.day : undefined,
+      totalArsCents: ars,
+      totalUsdCents: usd,
+      importedAt: new Date().toISOString(),
+      fileName: file?.name,
+      undoInstallments: data.installments.filter((i) => i.cardId === target.id),
+    };
+    saveStatement(statement, r, alreadyPaid);
     router.back();
   };
 
@@ -158,16 +212,11 @@ export default function ImportStatement() {
             <Title>{drafts.length ? `Encontramos ${drafts.length} compra(s) en cuotas` : 'No encontramos compras en cuotas'}</Title>
             <Muted>{file?.name}</Muted>
             {drafts.length === 0 ? (
-              <>
-                <Muted style={{ marginTop: spacing.sm }}>
-                  Puede que tu banco use un formato que todavía no reconocemos, o que el PDF sea una imagen escaneada. Podés cargar las cuotas a mano.
-                </Muted>
-                <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
-                  <Button title="Cargar a mano" onPress={() => router.replace('/cuota/nuevo')} />
-                  <Button variant="secondary" title="Elegir otro PDF" onPress={choose} />
-                </View>
-              </>
-            ) : (
+              <Muted style={{ marginTop: spacing.sm }}>
+                Puede que el resumen no tenga compras en cuotas, que tu banco use un formato que todavía no reconocemos o que el PDF sea una imagen escaneada. Igual podés importar el total a pagar; las cuotas se pueden cargar a mano en la tarjeta.
+              </Muted>
+            ) : null}
+            {(
               <>
                 <View style={{ marginTop: spacing.md }}>
                   <PeriodPicker label="Este resumen vence en" value={due} onChange={setDue}
@@ -183,13 +232,58 @@ export default function ImportStatement() {
                     : `La cuota de cada compra que figura en el resumen se paga en ${formatPeriodLong(due)}; las anteriores ya se pagaron.`}
                   {detectedDue && dueAlreadyPassed(detectedDue, new Date()) ? ' (El vencimiento ya pasó.)' : ''}
                 </Muted>
-                <Field label="Tarjeta (opcional)" value={card} onChangeText={setCard} placeholder="Ej: Visa Banco X" />
-                {drafts.some((d) => d.currency === 'USD') ? (
-                  <FxChoicePicker label="Las compras en dólares se pasan a pesos con" value={fx} onChange={setFx} />
+                {cardId === NEW_CARD || cards.length === 0 ? null : (
+                  <CardPicker label="¿De qué tarjeta es?" cards={cards} value={cardId} onChange={setCardId} />
+                )}
+                {cards.length ? (
+                  <Button small variant={cardId === NEW_CARD ? 'secondary' : 'ghost'} title={cardId === NEW_CARD ? 'Elegir una tarjeta cargada' : '+ Es de otra tarjeta (nueva)'}
+                    onPress={() => setCardId(cardId === NEW_CARD ? '' : NEW_CARD)} />
+                ) : null}
+                {cardId === NEW_CARD ? (
+                  <View style={{ marginTop: spacing.sm }}>
+                    <Field label="Nombre de la tarjeta nueva" value={newName} onChangeText={setNewName} placeholder="Ej: Visa Banco X" />
+                    <Row style={{ alignItems: 'flex-start' }}>
+                      <View style={{ flex: 1 }}><Field label="Día de cierre" value={newClosing} onChangeText={setNewClosing} keyboardType="number-pad" /></View>
+                      <View style={{ flex: 1 }}><Field label="Día de vencimiento" value={newDue} onChangeText={setNewDue} keyboardType="number-pad" /></View>
+                    </Row>
+                  </View>
                 ) : null}
               </>
             )}
           </Card>
+
+          {step === 'review' ? (
+            <Card>
+              <Title>Total a pagar del resumen</Title>
+              <Muted style={{ marginBottom: spacing.sm }}>
+                {totalsFound ? 'Lo leímos del resumen: revisalo.' : 'No lo encontramos en el PDF: copialo del resumen («Saldo actual» o «Total a pagar»).'}
+              </Muted>
+              <Row style={{ alignItems: 'flex-start' }}>
+                <View style={{ flex: 1 }}><Field label="En pesos" value={totalArs} onChangeText={setTotalArs} keyboardType="decimal-pad" placeholder="0" /></View>
+                <View style={{ flex: 1 }}><Field label="En dólares" value={totalUsd} onChangeText={setTotalUsd} keyboardType="decimal-pad" placeholder="0" /></View>
+              </Row>
+              <Muted style={{ fontSize: 12 }}>
+                Este total pasa a ser lo único que se cuenta para {formatPeriodLong(due)}: reemplaza lo estimado con tus cuotas, suscripciones y consumos cargados.
+              </Muted>
+            </Card>
+          ) : null}
+
+          {step === 'review' && card && rec ? (
+            <Card>
+              <Title>Qué cambia al importar</Title>
+              {previous ? (
+                <Muted>• Reemplaza el resumen de {formatPeriodLong(due)} importado antes ({formatMoney(previous.totalArsCents, 'ARS')}{previous.totalUsdCents ? ` + ${formatMoney(previous.totalUsdCents, 'USD')}` : ''}).</Muted>
+              ) : estimated && (estimated.totals.ARS || estimated.totals.USD) ? (
+                <Muted>• Lo estimado para {formatPeriodLong(due)} ({[estimated.totals.ARS ? formatMoney(estimated.totals.ARS, 'ARS') : '', estimated.totals.USD ? formatMoney(estimated.totals.USD, 'USD') : ''].filter(Boolean).join(' + ')}) se reemplaza por el total del resumen.</Muted>
+              ) : null}
+              {rec.updated.length ? <Muted>• Se actualiza la cuota de {rec.updated.length} compra(s): {rec.updated.map((u) => u.before.description).join(', ')}.</Muted> : null}
+              {rec.created.length ? <Muted>• Se agregan {rec.created.length} compra(s) nueva(s) con el nombre del resumen.</Muted> : null}
+              {rec.removed.length ? (
+                <Muted>• Se quitan {rec.removed.length} compra(s) que ya no están en el resumen o terminaste de pagar: {rec.removed.map((r) => r.description).join(', ')}.</Muted>
+              ) : null}
+              <Muted style={{ fontSize: 12, marginTop: spacing.sm }}>Los meses siguientes se siguen estimando con las cuotas que quedan, tus suscripciones y consumos. Podés deshacer la importación desde la tarjeta.</Muted>
+            </Card>
+          ) : null}
 
           {drafts.length ? (
             <Card>
@@ -204,7 +298,6 @@ export default function ImportStatement() {
                     </Text>
                     <Switch value={d.include} onValueChange={(v) => update(d.key, { include: v })} accessibilityLabel={`Importar ${d.description}`} />
                   </Row>
-                  {d.duplicate ? <Text style={{ color: colors.warning, fontSize: 12 }}>Parece que ya está cargada. Por eso quedó destildada.</Text> : null}
                   {d.include && finished(d) ? <Text style={{ color: colors.muted, fontSize: 12 }}>Con este resumen ya terminaste de pagarla: no queda nada por cargar.</Text> : null}
                   {d.include ? (
                     <View style={{ marginTop: spacing.sm }}>
@@ -223,17 +316,13 @@ export default function ImportStatement() {
             </Card>
           ) : null}
 
-          {drafts.length ? (
+          {step === 'review' ? (
             <View style={{ gap: spacing.sm }}>
               {error ? <Text style={{ color: colors.negative }}>{error}</Text> : null}
-              <Button
-                title={selected.length ? `Importar ${selected.length} compra(s)` : 'No hay compras seleccionadas'}
-                onPress={save}
-                disabled={selected.length === 0}
-              />
+              <Button title="Importar resumen" onPress={save} disabled={!card && cardId !== NEW_CARD} />
               {selected.length ? (
                 <Muted style={{ textAlign: 'center', fontSize: 12 }}>
-                  Total de cuotas de {formatPeriodLong(due)}: {summarize(selected)}
+                  Cuotas de {formatPeriodLong(due)} en el resumen: {summarize(selected)}
                 </Muted>
               ) : null}
               <Button variant="ghost" title="Elegir otro PDF" onPress={choose} />

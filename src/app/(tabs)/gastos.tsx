@@ -3,7 +3,9 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { formatMoney } from '../../domain/money';
 import { addMonths, formatPeriodShort } from '../../domain/period';
+import { upcomingBills } from '../../domain/cards';
 import { useStore } from '../../state/store';
+import { colors } from '../../ui/theme';
 import { Button, Card, DemoBadge, ListItem, Muted, Screen, Title } from '../../ui/components';
 import { EXPENSE_FREQ_LABEL, expenseRuleLabel } from '../../ui/labels';
 
@@ -22,7 +24,9 @@ function Section({ title, help, addLabel, onAdd, children, empty, footer }: {
 const amount = (cents: number, cur: 'ARS' | 'USD') => <Text style={{ fontWeight: '600' }}>{formatMoney(cents, cur)}</Text>;
 
 export default function Gastos() {
-  const { data } = useStore();
+  const { data, startPeriod } = useStore();
+  const cards = data.cards ?? [];
+  const loose = data.installments.filter((i) => !i.cardId);
   return (
     <Screen>
       <Section
@@ -37,11 +41,28 @@ export default function Gastos() {
       </Section>
 
       <Section
-        title="Cuotas de tarjeta" addLabel="+ Agregar" onAdd={() => router.push('/cuota/nuevo')} empty={data.installments.length === 0}
-        help="Compras en cuotas: se proyectan solo las cuotas que faltan pagar. Podés cargarlas a mano o importarlas desde el resumen de la tarjeta."
-        footer={<View style={{ marginTop: 12 }}><Button small variant="secondary" title="Importar desde resumen (PDF)" onPress={() => router.push('/importar-resumen')} /></View>}
+        title="Tarjetas de crédito" addLabel="+ Tarjeta" onAdd={() => router.push('/tarjeta/nuevo')} empty={cards.length === 0}
+        help="Agregá cada tarjeta que uses y cargale compras en cuotas, suscripciones y consumos en un pago. Cuando cierre el resumen, importalo: pasa a ser el total real a pagar."
+        footer={cards.length ? <View style={{ marginTop: 12 }}><Button small variant="secondary" title="Importar resumen (PDF)" onPress={() => router.push('/importar-resumen')} /></View> : null}
       >
-        {data.installments.map((c) => {
+        {cards.map((c) => {
+          const next = upcomingBills(data, c, startPeriod, 3)[0];
+          const total = next ? (['ARS', 'USD'] as const).filter((k) => next.totals[k] !== 0).map((k) => formatMoney(next.totals[k], k)).join(' + ') : '';
+          return (
+            <ListItem key={c.id} title={c.name}
+              badges={<>{c.isDemo ? <DemoBadge /> : null}{c.needsReview ? <Text style={{ color: colors.warning, fontSize: 12 }}>Revisar cierre y vencimiento</Text> : null}</>}
+              subtitle={next ? `Próximo resumen: vence ${formatPeriodShort(next.period)}${next.statement ? ' · importado' : ' · estimado'}` : `Cierra el ${c.closingDay} · vence el ${c.dueDay}`}
+              right={next ? <Text style={{ fontWeight: '600' }}>{total}</Text> : undefined}
+              onPress={() => router.push(`/tarjeta/${c.id}`)} />
+          );
+        })}
+      </Section>
+
+      <Section
+        title={cards.length ? 'Otras compras en cuotas' : 'Compras en cuotas'} addLabel="+ Agregar" onAdd={() => router.push('/cuota/nuevo')} empty={loose.length === 0}
+        help={cards.length ? 'Cuotas fuera de una tarjeta (por ejemplo, con un comercio o una financiera). Las de tarjeta se cargan dentro de cada tarjeta.' : 'Compras en cuotas: se proyectan solo las cuotas que faltan pagar.'}
+      >
+        {loose.map((c) => {
           const remaining = c.totalInstallments - c.paidInstallments;
           return (
             <ListItem key={c.id} title={c.description} badges={c.isDemo ? <DemoBadge /> : null}
@@ -64,7 +85,7 @@ export default function Gastos() {
 
       <Section
         title="Gastos variables estimados" addLabel="+ Agregar" onAdd={() => router.push('/variable/nuevo')} empty={data.variableExpenses.length === 0}
-        help="Lo que todavía no sabés con exactitud: consumos de tarjeta, compras, supermercado. Podés cambiar el importe de cada mes."
+        help="Lo que todavía no sabés con exactitud: supermercado, salidas, compras sueltas. Podés cambiar el importe de cada mes."
       >
         {data.variableExpenses.map((v) => (
           <ListItem key={v.id} title={v.name} badges={v.isDemo ? <DemoBadge /> : null}

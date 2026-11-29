@@ -9,13 +9,15 @@ import { demoData, emptyData, hasDemoData, removeDemoData } from '../domain/fact
 import { addMonths, currentPeriod } from '../domain/period';
 import { applyMarketQuotes } from '../domain/quotes';
 import { defaultRange, normalizeRange, projectRange, type PeriodRangeSel } from '../domain/projection';
-import type { AppData, FxQuote, Period, Projection, Settings } from '../domain/types';
+import { applyStatement, undoStatement, type Reconciliation } from '../domain/cards';
+import type { AppData, CardStatement, FxQuote, Period, Projection, Settings } from '../domain/types';
 import { clearCache, clearLegacyData, loadCache, loadLegacyData, saveCache } from '../storage/repository';
 
 export type Collection =
-  | 'incomes' | 'fixedExpenses' | 'installments' | 'debts' | 'variableExpenses' | 'balances' | 'agreements';
+  | 'incomes' | 'fixedExpenses' | 'installments' | 'debts' | 'variableExpenses' | 'balances' | 'agreements'
+  | 'cards' | 'cardCharges' | 'cardSubscriptions';
 
-type ItemOf<K extends Collection> = AppData[K][number];
+type ItemOf<K extends Collection> = NonNullable<AppData[K]>[number];
 
 /** saved: todo en la nube · saving: subiendo · pending: hay cambios sin subir (sin conexión o error). */
 export type SyncStatus = 'saved' | 'saving' | 'pending';
@@ -44,6 +46,12 @@ interface StoreValue {
   hasDemo: boolean;
   upsert<K extends Collection>(collection: K, item: ItemOf<K>): void;
   remove(collection: Collection, id: string): void;
+  /** Borra una tarjeta con todo lo cargado en ella. */
+  removeCard(id: string): void;
+  /** Guarda un resumen importado (con sus cuotas conciliadas). Si ya se pagó, marca el pago. */
+  saveStatement(statement: CardStatement, rec: Reconciliation, alreadyPaid: boolean): void;
+  /** Deshace un resumen importado: vuelven las cuotas de antes. */
+  undoStatement(id: string): void;
   updateSettings(patch: Partial<Settings>): void;
   startEmpty(): void;
   loadDemo(): void;
@@ -297,21 +305,37 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     hasDemo: hasDemoData(data),
     upsert: (collection, item) =>
       commit((d) => {
-        const list = d[collection] as { id: string }[];
+        const list = (d[collection] ?? []) as { id: string }[];
         const exists = list.some((x) => x.id === item.id);
         const nextList = exists ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item];
         return { ...d, [collection]: nextList };
       }),
     remove: (collection, id) =>
-      commit((d) => ({ ...d, [collection]: (d[collection] as { id: string }[]).filter((x) => x.id !== id) })),
+      commit((d) => ({ ...d, [collection]: ((d[collection] ?? []) as { id: string }[]).filter((x) => x.id !== id) })),
+    removeCard: (id) => commit((d) => ({
+      ...d,
+      cards: (d.cards ?? []).filter((c) => c.id !== id),
+      installments: d.installments.filter((i) => i.cardId !== id),
+      cardCharges: (d.cardCharges ?? []).filter((c) => c.cardId !== id),
+      cardSubscriptions: (d.cardSubscriptions ?? []).filter((c) => c.cardId !== id),
+      cardStatements: (d.cardStatements ?? []).filter((c) => c.cardId !== id),
+    })),
+    saveStatement: (statement, rec, alreadyPaid) => commit((d) => {
+      const next = applyStatement(d, statement, rec);
+      if (!alreadyPaid) return next;
+      const key = `card:${statement.cardId}`;
+      const cur = next.paidItems?.[statement.period] ?? [];
+      return cur.includes(key) ? next : { ...next, paidItems: { ...(next.paidItems ?? {}), [statement.period]: [...cur, key] } };
+    }),
+    undoStatement: (id) => commit((d) => undoStatement(d, id)),
     updateSettings: (patch) => commit((d) => ({ ...d, settings: { ...d.settings, ...patch } })),
     startEmpty: () => commit((d) => d),
     loadDemo: () => commit((d) => {
       const demo = demoData(startPeriod);
       const own = removeDemoData(d);
       const merged: AppData = { ...demo, settings: demo.settings };
-      for (const k of ['incomes', 'fixedExpenses', 'installments', 'debts', 'variableExpenses', 'balances', 'agreements'] as const) {
-        (merged as unknown as Record<string, unknown[]>)[k] = [...(own[k] as unknown[]), ...(demo[k] as unknown[])];
+      for (const k of ['incomes', 'fixedExpenses', 'installments', 'debts', 'variableExpenses', 'balances', 'agreements', 'cards', 'cardCharges', 'cardSubscriptions', 'cardStatements'] as const) {
+        (merged as unknown as Record<string, unknown[]>)[k] = [...((own[k] ?? []) as unknown[]), ...((demo[k] ?? []) as unknown[])];
       }
       // conservar las cotizaciones reales; los valores demo solo cubren las que no tienen datos
       merged.fxQuotes = demo.fxQuotes.map((dq) => {

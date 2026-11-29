@@ -6,13 +6,14 @@ import { centsToInput, formatMoney, parseCents } from '../../domain/money';
 import { addMonths, formatPeriodLong } from '../../domain/period';
 import type { CardInstallment, Currency, FxChoice } from '../../domain/types';
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
+import { CardPicker } from '../../ui/CardPicker';
 import { useStore } from '../../state/store';
 import { Banner, Card, Chips, Field, Muted, PeriodPicker, Screen } from '../../ui/components';
 import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireInt, requireText } from '../../ui/form';
 import { CURRENCY_OPTIONS } from '../../ui/labels';
 
 export default function InstallmentForm() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, cardId: paramCard } = useLocalSearchParams<{ id: string; cardId?: string }>();
   const { data, startPeriod, upsert, remove } = useStore();
   const existing = isNew(id) ? undefined : data.installments.find((x) => x.id === id);
 
@@ -23,6 +24,8 @@ export default function InstallmentForm() {
   const [total, setTotal] = useState(existing ? String(existing.totalInstallments) : '');
   const [paid, setPaid] = useState(existing ? String(existing.paidInstallments) : '0');
   const [next, setNext] = useState(existing?.nextPeriod ?? startPeriod);
+  const cards = data.cards ?? [];
+  const [cardId, setCardId] = useState(existing ? existing.cardId ?? '' : paramCard ?? '');
   const [card, setCard] = useState(existing?.card ?? '');
   const [dueDay, setDueDay] = useState(existing?.dueDay ? String(existing.dueDay) : '');
   const [errors, setErrors] = useState<Errors>({});
@@ -45,8 +48,10 @@ export default function InstallmentForm() {
       totalInstallments: requireInt(total, e, 'total', 1, 120),
       paidInstallments: requireInt(paid, e, 'paid', 0, 120),
       nextPeriod: next,
-      card: card.trim() || undefined,
-      dueDay: optionalInt(dueDay, e, 'dueDay', 1, 31),
+      cardId: cardId || undefined,
+      origin: existing?.origin,
+      card: cardId ? undefined : card.trim() || undefined,
+      dueDay: cardId ? undefined : optionalInt(dueDay, e, 'dueDay', 1, 31),
       isDemo: existing?.isDemo,
     };
     if (!e.paid && !e.total && item.paidInstallments > item.totalInstallments) e.paid = 'No puede haber más cuotas pagadas que el total.';
@@ -62,17 +67,26 @@ export default function InstallmentForm() {
       <Card>
         <Field label="Descripción" value={description} onChangeText={setDescription} placeholder="Ej: Heladera" error={errors.description} />
         <Chips label="Moneda" value={currency} onChange={setCurrency} options={CURRENCY_OPTIONS} />
-        {currency === 'USD' ? (
+        {cards.length ? (
+          <CardPicker label="¿Con qué tarjeta?" cards={cards} value={cardId} onChange={setCardId} noneLabel="Ninguna (otra entidad)" />
+        ) : null}
+        {currency === 'USD' && !cardId ? (
           <FxChoicePicker label="¿Con qué dólar se paga?" value={fx} onChange={setFx}
             hint="Se pasa a pesos con la cotización actualizada de este dólar." />
         ) : null}
         <Field label={`Importe de cada cuota (${currency})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={errors.amount} />
         <Field label="Cantidad total de cuotas" value={total} onChangeText={setTotal} keyboardType="number-pad" placeholder="Ej: 12" error={errors.total} />
         <Field label="Cuotas ya pagadas" value={paid} onChangeText={setPaid} keyboardType="number-pad" error={errors.paid} />
-        <PeriodPicker label="Mes de la próxima cuota" value={next} onChange={setNext} />
-        <Field label="Tarjeta o entidad (opcional)" value={card} onChangeText={setCard} placeholder="Ej: Visa banco X" />
-        <Field label="Día de vencimiento del resumen (opcional)" value={dueDay} onChangeText={setDueDay} keyboardType="number-pad" placeholder="Ej: 10" error={errors.dueDay}
-          hint="Para ordenar tus próximos pagos y saber si vence antes de tu cobro." />
+        <PeriodPicker label={cardId ? 'Resumen en que se paga la próxima cuota (mes de vencimiento)' : 'Mes de la próxima cuota'} value={next} onChange={setNext} />
+        {cardId ? (
+          <Muted style={{ fontSize: 12, marginBottom: 8 }}>Se suma al resumen de la tarjeta. Los dólares se pagan como dice la tarjeta.</Muted>
+        ) : (
+          <>
+            <Field label="Entidad (opcional)" value={card} onChangeText={setCard} placeholder="Ej: comercio, financiera" />
+            <Field label="Día de vencimiento (opcional)" value={dueDay} onChangeText={setDueDay} keyboardType="number-pad" placeholder="Ej: 10" error={errors.dueDay}
+              hint="Para ordenar tus próximos pagos y saber si vence antes de tu cobro." />
+          </>
+        )}
         {remaining > 0 && cents ? (
           <Muted>
             Faltan {remaining} cuota(s): {formatMoney(cents * remaining, currency)} en total. La última se paga en {formatPeriodLong(addMonths(next, remaining - 1))}.

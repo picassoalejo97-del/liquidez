@@ -57,6 +57,9 @@ function AppStack() {
       <Stack.Screen name="convenio/[id]" options={{ title: 'Convenio / aumentos' }} />
       <Stack.Screen name="mes/[period]" options={{ title: 'Detalle del mes' }} />
       <Stack.Screen name="importar-resumen" options={{ title: 'Importar resumen' }} />
+      <Stack.Screen name="tarjeta/[id]" options={{ title: 'Tarjeta' }} />
+      <Stack.Screen name="consumo/[id]" options={{ title: 'Consumo en un pago' }} />
+      <Stack.Screen name="suscripcion/[id]" options={{ title: 'Suscripción' }} />
       <Stack.Screen name="este-mes" options={{ title: 'Este mes' }} />
     </Stack>
   );

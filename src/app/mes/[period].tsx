@@ -36,7 +36,7 @@ export default function MonthDetail() {
       : '';
     return (
       <ListItem
-        key={`${l.itemType}-${l.itemId}`}
+        key={`${l.itemType}-${l.itemId}-${l.currency}`}
         title={l.name}
         badges={<><StatusBadge status={l.status[cur]} />{l.isDemo ? <DemoBadge /> : null}</>}
         subtitle={`${ITEM_TYPE_LABEL[l.itemType]} · ${l.explanation}${fxText}`}

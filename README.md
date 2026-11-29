@@ -94,16 +94,29 @@ src/
 
 La interfaz, la persistencia y la lógica de cálculo están separadas. Las pantallas nunca calculan: leen la `Projection` que devuelve `projectLiquidity(data, mesInicial)`.
 
-## Importar cuotas desde el resumen de la tarjeta (PDF)
+## Tarjetas de crédito
 
-En Gastos → Cuotas de tarjeta → **"Importar desde resumen (PDF)"**. La carga manual sigue disponible.
+En Gastos → **Tarjetas de crédito** se agrega cada tarjeta que se use (sin límite), con su **día de cierre**, **día de vencimiento** y cómo se paga la parte en dólares: **en pesos** (por defecto al dólar tarjeta venta; se puede elegir otro, por ejemplo MEP) o **con dólares**.
+
+- A cada tarjeta se le cargan **compras en cuotas**, **suscripciones** (mensuales o anuales, en pesos o dólares, con día de cobro y fin opcional) y **consumos en un pago** (con fecha).
+- **Un pago por resumen:** en la proyección, Inicio y "Este mes", cada tarjeta aparece como una sola línea por mes de vencimiento (o dos, pesos y dólares, si la parte en dólares se paga con dólares). Se marca como pagada de una vez.
+- **A qué resumen va cada cosa:** un consumo o cobro hasta el día de cierre entra en el resumen de ese mes; después del cierre, en el del mes siguiente. Se paga al vencimiento (el mes siguiente al cierre si el vencimiento es anterior al cierre; si no, el mismo mes).
+- **Resumen importado = única fuente de verdad:** al cierre se importa el resumen (PDF). Su **total a pagar** reemplaza, para ese mes, todo lo cargado a mano (cuotas, suscripciones y consumos). Las compras en cuotas del resumen reemplazan a las cargadas: desde ese momento los **nombres son los del resumen**, y cada resumen nuevo solo **avanza la cuota** de cada compra hasta terminarla o **agrega** las nuevas. Las que ya no figuran (o se terminaron de pagar) se quitan. Antes de importar se muestra qué cambia, y la importación se puede **deshacer** desde la tarjeta.
+- Los meses sin resumen importado se estiman con las cuotas que quedan, las suscripciones y los consumos cargados.
+- **Datos anteriores:** las cuotas que tenían un nombre de tarjeta escrito se agrupan automáticamente en tarjetas (una por nombre) marcadas para revisar cierre y vencimiento. Las cuotas sin tarjeta siguen como "Otras compras en cuotas".
+- Lógica pura y testeada en `src/domain/cards.ts`.
+
+## Importar el resumen de la tarjeta (PDF)
+
+En la tarjeta (o en Gastos → Tarjetas de crédito) → **"Importar resumen (PDF)"**. Se elige a qué tarjeta corresponde (o se crea una nueva con la marca leída del resumen). La carga manual sigue disponible.
 
 - **Privacidad:** el PDF se lee **en el dispositivo** con pdf.js (Mozilla), que se sirve como archivo estático de la propia app (`public/pdfjs/`). El archivo no se sube a ningún servidor ni se guarda. Si el PDF tiene contraseña (muchos bancos usan el DNI), se pide para abrirlo y tampoco se guarda.
 - **Qué detecta:** líneas con marca de cuota ("C.05/12", "CUOTA 05/12", "CTA 5 DE 12", "9 de 12" en una columna "Cuota", o "05/12" suelto después de la descripción), con el importe de la cuota al final de la línea. Ignora fechas, saldos, pagos, impuestos y compras en un pago. Se probó con un resumen Visa real: detectó las 16 cuotas, y la proyección coincide con el cuadro "Próximas cuotas a vencer" del banco.
 - **¿Resumen ya pagado?** Si el vencimiento ya pasó, la app asume que el resumen se pagó: la cuota que figura cuenta como pagada y la próxima va al mes siguiente. Se puede cambiar en la revisión. El vencimiento se lee también de tablas ("Vencimiento actual").
-- **Moneda:** si el resumen tiene columnas de pesos y dólares ("PESOS / DÓLARES" o "Monto en pesos / Monto en dólares"), la moneda sale de la columna del importe, según el encabezado de tabla más cercano. Si no, se busca "USD" o "U$S" en la línea. Las compras en USD usan el dólar y la medida que se elijan al importar.
+- **Moneda:** si el resumen tiene columnas de pesos y dólares ("PESOS / DÓLARES" o "Monto en pesos / Monto en dólares"), la moneda sale de la columna del importe, según el encabezado de tabla más cercano. Si no, se busca "USD" o "U$S" en la línea. Los dólares del resumen se pagan como diga la tarjeta.
 - **Mes:** se lee el vencimiento del resumen; si no aparece, se propone el mes que viene y se puede cambiar. La cuota que figura en el resumen se toma como la que se paga ese mes; las anteriores, como ya pagadas.
-- **Revisión obligatoria:** antes de guardar se muestra todo lo detectado, con la línea original del resumen. Se puede corregir, destildar o volver a elegir otro PDF. Las compras que ya estaban cargadas se marcan como posibles duplicados y quedan destildadas.
+- **Total a pagar:** se lee de la fila "Total a pagar" / "Saldo actual" (pesos y dólares). Si no se encuentra, se completa a mano.
+- **Revisión obligatoria:** antes de guardar se muestra todo lo detectado, con la línea original del resumen, el total y qué cambia (cuotas que se actualizan, se agregan o se quitan, y lo estimado que se reemplaza). Se puede corregir, destildar o volver a elegir otro PDF. Importar dos veces el mismo resumen no duplica: actualiza.
 - **Limitaciones:**
   - Cada banco arma el resumen distinto. Se probó con un resumen Visa real y con resúmenes ficticios en otros formatos; otros bancos pueden necesitar ajustes.
   - No lee PDFs escaneados (imágenes sin texto).
@@ -168,7 +181,8 @@ En el ingreso, con la regla **"Convenio / sindicato"**, se elige el convenio de 
 - **Cambio "desde este mes":**
   - Pasa a ser el nuevo importe base y la regla de actualización sigue desde ahí.
   - Un ajuste de un solo mes no altera la regla.
-- **Cuotas de tarjeta:** se proyectan las `total − pagadas` cuotas desde el mes de la próxima cuota y dejan de contarse cuando terminan.
+- **Tarjetas:** un pago por tarjeta y mes de vencimiento: el total del resumen importado o, si no hay, la suma de cuotas pendientes, suscripciones y consumos que caen en ese resumen.
+- **Otras compras en cuotas:** se proyectan las `total − pagadas` cuotas desde el mes de la próxima cuota y dejan de contarse cuando terminan.
 - **Deudas:** se proyectan las cuotas pendientes con el importe informado, sin calcular intereses ni amortización. Si se indica un mes de finalización, no se proyectan cuotas después de ese mes.
 
 ## Supuestos tomados (decisiones ante definiciones faltantes)

@@ -177,3 +177,21 @@ export function undoStatement(d: AppData, statementId: string): AppData {
     cardStatements: (d.cardStatements ?? []).filter((s) => s.id !== statementId),
   };
 }
+
+/** Resúmenes con algo para pagar desde `from` (incluido), hasta `count` meses. */
+export function upcomingBills(d: AppData, card: CreditCard, from: Period, count = 3): CardBill[] {
+  const out: CardBill[] = [];
+  for (let k = 0; k < count; k++) {
+    const p = addMonths(from, k);
+    if ((d.paidItems?.[p] ?? []).includes(`card:${card.id}`)) continue; // ya pagado
+    const b = cardBill(d, card, p, from);
+    if (b.totals.ARS !== 0 || b.totals.USD !== 0) out.push(b);
+  }
+  return out;
+}
+
+/** Día de cierre sugerido a partir del vencimiento (unos 10 días antes). */
+export function guessClosingDay(dueDay: number): number {
+  const c = dueDay - 10;
+  return c >= 1 ? c : c + 28;
+}

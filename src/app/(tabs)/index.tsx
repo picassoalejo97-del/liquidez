@@ -137,7 +137,7 @@ export default function Dashboard() {
       <Card>
         <Title right={<Button small variant="ghost" title="Marcar pagos ›" onPress={() => router.push('/este-mes')} />}>Próximos pagos</Title>
         {upcoming.length ? upcoming.map((i) => (
-          <Row key={`${i.period}-${i.key}`} style={{ paddingVertical: 6 }}>
+          <Row key={`${i.period}-${i.key}-${i.line.currency}`} style={{ paddingVertical: 6 }}>
             <Text style={{ width: 76, color: isOverdue(i.period, i.day) ? colors.warning : colors.muted, fontSize: 13 }}>{dateLabel(i.period, i.day)}</Text>
             <Text style={{ flex: 1, color: colors.text }} numberOfLines={1}>{i.line.name}</Text>
             <Money cents={i.amountCents} currency={cur} decimals={false} />

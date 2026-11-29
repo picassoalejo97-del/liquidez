@@ -23,7 +23,7 @@ export default function ThisMonth() {
   const paidCount = expenses.filter((i) => i.line.paid).length;
 
   const row = (i: DatedItem, verb: string) => (
-    <View key={i.key} style={[s.listItem, { gap: spacing.sm }]}>
+    <View key={`${i.key}-${i.line.currency}`} style={[s.listItem, { gap: spacing.sm }]}>
       <Pressable style={{ flex: 1 }} onPress={() => router.push(`${ITEM_ROUTE[i.line.itemType]}/${i.line.itemId}`)}>
         <Row style={{ justifyContent: 'flex-start', gap: 6, flexWrap: 'wrap' }}>
           <Text style={[s.listTitle, i.line.paid ? { color: colors.muted, textDecorationLine: 'line-through' } : null]}>{i.line.name}</Text>
