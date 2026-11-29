@@ -3,7 +3,15 @@ import React from 'react';
 import { Text } from 'react-native';
 import { colors } from '../../ui/theme';
 
-const icon = (glyph: string) => ({ color }: { color: unknown }) => <Text style={{ color: color as string, fontSize: 18 }}>{glyph}</Text>;
+function TabGlyph({ glyph, color }: { glyph: string; color: unknown }) {
+  return <Text style={{ color: color as string, fontSize: 18 }}>{glyph}</Text>;
+}
+
+const icon = (glyph: string) => {
+  const TabIcon = ({ color }: { color: unknown }) => <TabGlyph glyph={glyph} color={color} />;
+  TabIcon.displayName = `TabIcon(${glyph})`;
+  return TabIcon;
+};
 
 export default function TabsLayout() {
   return (

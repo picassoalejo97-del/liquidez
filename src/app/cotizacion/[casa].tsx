@@ -1,14 +1,14 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { DEFAULT_TREND_WINDOW, effectiveChange, FX_CASA_LABEL, FX_CASAS, pickSide, quotePairFor, TREND_WINDOWS } from '../../domain/assumptions';
+import { FX_CASA_LABEL, FX_CASAS, pickSide, quotePairFor } from '../../domain/assumptions';
 import { formatNumber, numberToInput, parseDecimal } from '../../domain/money';
 import { formatPeriodShort, periodRange } from '../../domain/period';
 import { HORIZON_MONTHS } from '../../domain/projection';
 import type { FxCasa, FxPair, Period } from '../../domain/types';
 import { useStore } from '../../state/store';
-import { Banner, Button, Card, Chips, Field, Muted, Row, Screen, StatusBadge, Title, styles as s } from '../../ui/components';
-import { formatIsoDate, formatQuoteDate } from '../../ui/labels';
+import { Banner, Button, Card, Field, Muted, Row, Screen, StatusBadge, Title, styles as s } from '../../ui/components';
+import { formatQuoteDate } from '../../ui/labels';
 import { colors, spacing } from '../../ui/theme';
 
 const SOURCE = { current: 'Hoy', manual: 'Cargada a mano', projected: 'Estimada' } as const;
@@ -24,7 +24,7 @@ function parsePair(compra: string, venta: string): FxPair | string {
 
 export default function QuoteScreen() {
   const { casa } = useLocalSearchParams<{ casa: string }>();
-  const { data, startPeriod, updateQuote, updateSettings, refreshQuotes, quotesStatus, quotesError, trendsError } = useStore();
+  const { data, startPeriod, updateQuote, refreshQuotes, quotesStatus, quotesError } = useStore();
   const quote = data.fxQuotes.find((q) => q.casa === casa);
 
   const [change, setChange] = useState(quote ? numberToInput(quote.monthlyChangePct) : '0');
@@ -37,7 +37,12 @@ export default function QuoteScreen() {
   const [mv, setMv] = useState('');
   const [monthErr, setMonthErr] = useState<string>();
 
-  useEffect(() => { if (quote) setChange(numberToInput(quote.monthlyChangePct)); }, [quote?.monthlyChangePct]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Si el porcentaje cambia desde otro lado (p. ej. el formulario del ingreso), refrescar el campo.
+  const [seenPct, setSeenPct] = useState(quote?.monthlyChangePct);
+  if (quote && seenPct !== quote.monthlyChangePct) {
+    setSeenPct(quote.monthlyChangePct);
+    setChange(numberToInput(quote.monthlyChangePct));
+  }
 
   if (!quote || !FX_CASAS.includes(casa as FxCasa)) {
     return <Screen><Banner tone="warning">Cotización desconocida.</Banner></Screen>;
@@ -71,10 +76,6 @@ export default function QuoteScreen() {
   };
 
   const cur = quote.current;
-  const window = data.settings.fxTrendMonths ?? DEFAULT_TREND_WINDOW;
-  const mode = quote.changeMode ?? 'trend';
-  const effective = effectiveChange(quote, window);
-  const hasTrends = !!quote.trends && Object.keys(quote.trends).length > 0;
   return (
     <Screen>
       <Stack.Screen options={{ title: `Dólar ${name}` }} />
@@ -117,63 +118,11 @@ export default function QuoteScreen() {
       ) : null}
 
       <Card>
-        <Title>Proyección de los próximos meses</Title>
-        <Chips
-          value={mode}
-          onChange={(m) => updateQuote({ ...quote, changeMode: m })}
-          options={[{ value: 'trend', label: 'Tendencia histórica' }, { value: 'manual', label: 'Porcentaje a mano' }]}
-        />
-        {mode === 'trend' ? (
-          hasTrends ? (
-            <>
-              <Chips
-                label="Período para calcular la tendencia"
-                value={String(window) as '3' | '6' | '12'}
-                onChange={(w) => updateSettings({ fxTrendMonths: Number(w) as 3 | 6 | 12 })}
-                options={TREND_WINDOWS.map((w) => ({ value: String(w) as '3' | '6' | '12', label: `Últimos ${w} meses` }))}
-                hint="Aplica a las cuatro cotizaciones."
-              />
-              {TREND_WINDOWS.map((w) => {
-                const t = quote.trends?.[w];
-                if (!t) return null;
-                const active = w === window;
-                return (
-                  <View key={w} style={{ paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.border }}>
-                    <Row>
-                      <Text style={{ color: colors.text, fontWeight: active ? '700' : '400' }}>Últimos {w} meses{active ? ' (en uso)' : ''}</Text>
-                      <Text style={{ color: active ? colors.primary : colors.text, fontWeight: '700' }}>{t.monthlyPct >= 0 ? '+' : ''}{formatNumber(t.monthlyPct)}% por mes</Text>
-                    </Row>
-                    <Muted style={{ fontSize: 12 }}>
-                      Mes a mes: {(t.monthlyChanges ?? []).map((c) => `${c >= 0 ? '+' : ''}${formatNumber(c, 1)}%`).join(' · ')}
-                    </Muted>
-                    <Muted style={{ fontSize: 12 }}>
-                      De $ {formatNumber(t.fromValue)} ({formatIsoDate(t.fromDate)}) a $ {formatNumber(t.toValue)} ({formatIsoDate(t.toDate)}).
-                    </Muted>
-                  </View>
-                );
-              })}
-              <Muted style={{ fontSize: 12, marginTop: spacing.sm }}>
-                Se usa la variación típica: la mediana de las variaciones de cada mes, sobre el promedio entre compra y venta. Así, un salto aislado (por ejemplo, una devaluación) no arrastra la proyección. Fuente: ArgentinaDatos (argentinadatos.com), se recalcula todos los días. Es una estimación basada en el pasado: no anticipa cambios bruscos de la política cambiaria.
-                {quote.trendsComputedAt ? ` Calculada el ${formatQuoteDate(quote.trendsComputedAt)}.` : ''}
-              </Muted>
-            </>
-          ) : (
-            <Muted style={{ color: colors.warning }}>
-              Todavía no se pudo calcular la tendencia{trendsError ? ` (${trendsError})` : ''}. Mientras tanto se usa {formatNumber(quote.monthlyChangePct)}% mensual.
-            </Muted>
-          )
-        ) : (
-          <>
-            <Field label="Variación mensual estimada (%)" value={change} onChangeText={setChange} onBlur={saveChange} onSubmitEditing={saveChange}
-              keyboardType="numbers-and-punctuation" error={changeErr}
-              hint="Se aplica igual a compra y venta. 0 = se mantiene igual." />
-            <Button small variant="secondary" title="Aplicar" onPress={saveChange} />
-          </>
-        )}
-        <Text style={{ marginTop: spacing.md, color: colors.text }}>
-          Se proyecta con <Text style={{ fontWeight: '700' }}>{effective.pct >= 0 ? '+' : ''}{formatNumber(effective.pct)}% por mes</Text>
-          {effective.fromTrend ? ` (tendencia de ${window} meses)` : ' (cargado a mano)'}.
-        </Text>
+        <Title>Proyección</Title>
+        <Field label="Variación mensual estimada (%)" value={change} onChangeText={setChange} onBlur={saveChange} onSubmitEditing={saveChange}
+          keyboardType="numbers-and-punctuation" error={changeErr}
+          hint="Supuesto para proyectar los meses siguientes; se aplica igual a compra y venta. 0 = se mantiene igual." />
+        <Button small variant="secondary" title="Aplicar" onPress={saveChange} />
       </Card>
 
       {cur || Object.keys(quote.overrides).length ? (
@@ -189,7 +138,7 @@ export default function QuoteScreen() {
             <View style={{ width: 90 }} />
           </View>
           {periodRange(startPeriod, HORIZON_MONTHS).map((p) => {
-            const info = quotePairFor(quote, p, startPeriod, effective.pct);
+            const info = quotePairFor(quote, p, startPeriod);
             const open = editing === p;
             return (
               <View key={p}>

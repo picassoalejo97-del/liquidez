@@ -9,6 +9,7 @@ import { CurrencyToggle } from '../../ui/CurrencyToggle';
 import { Banner, Button, Card, Divider, Money, Muted, Row, Screen, Title } from '../../ui/components';
 import { LiquidityChart } from '../../ui/LiquidityChart';
 import { StatusBreakdownView } from '../../ui/StatusBreakdownView';
+import { UsdSalaryCard } from '../../ui/UsdSalaryCard';
 import { colors, spacing } from '../../ui/theme';
 
 const FX_SOURCE_LABEL = { current: 'actual', manual: 'cargada a mano', projected: 'estimada' } as const;
@@ -64,6 +65,8 @@ export default function Dashboard() {
           </View>
         </Card>
       ) : null}
+
+      <UsdSalaryCard />
 
       <Card>
         <Title>Liquidez actual</Title>

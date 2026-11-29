@@ -1,24 +1,28 @@
 import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { formatMoney, formatNumber, numberToInput, parseDecimal } from '../../domain/money';
-import { DEFAULT_TREND_WINDOW, effectiveChange, FX_CASA_LABEL, TREND_WINDOWS } from '../../domain/assumptions';
+import { FX_CASA_LABEL } from '../../domain/assumptions';
 import { useStore } from '../../state/store';
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { AccountCard } from '../../ui/AccountCard';
-import { Button, Card, Chips, DemoBadge, Field, ListItem, Money, Muted, Screen, Title } from '../../ui/components';
+import { Button, Card, DemoBadge, Field, ListItem, Money, Muted, Screen, Title } from '../../ui/components';
 import { BALANCE_KIND_LABEL, formatQuoteDate } from '../../ui/labels';
 import { colors, spacing } from '../../ui/theme';
 
 export default function Supuestos() {
-  const { data, projection, updateSettings, hasDemo, loadDemo, clearDemo, resetAll, quotesStatus, quotesError, quotesCheckedAt, refreshQuotes } = useStore();
-  const trendWindow = data.settings.fxTrendMonths ?? DEFAULT_TREND_WINDOW;
+  const { data, projection, updateSettings, hasDemo, loadDemo, clearDemo, resetAll, quotesStatus, quotesError, refreshQuotes } = useStore();
   const [inflation, setInflation] = useState(numberToInput(data.settings.inflationMonthlyPct));
   const [inflErr, setInflErr] = useState<string>();
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetErr, setResetErr] = useState<string>();
 
-  useEffect(() => setInflation(numberToInput(data.settings.inflationMonthlyPct)), [data.settings.inflationMonthlyPct]);
+  // Si la inflación cambia desde otro lado (otro dispositivo), refrescar el campo.
+  const [seenInflation, setSeenInflation] = useState(data.settings.inflationMonthlyPct);
+  if (seenInflation !== data.settings.inflationMonthlyPct) {
+    setSeenInflation(data.settings.inflationMonthlyPct);
+    setInflation(numberToInput(data.settings.inflationMonthlyPct));
+  }
 
   const saveInflation = () => {
     const n = parseDecimal(inflation);
@@ -53,28 +57,19 @@ export default function Supuestos() {
           Cotizaciones del dólar
         </Title>
         <Muted style={{ marginBottom: spacing.sm }}>
-          Se actualizan solas todos los días desde DolarApi (dolarapi.com). Los meses futuros se proyectan con la tendencia histórica de cada dólar (ArgentinaDatos). Tocá una para ver el detalle o cambiarla.
+          Se actualizan solas desde DolarApi (dolarapi.com). Tocá una para ajustar cuánto estimás que varía por mes o fijar valores de meses futuros.
         </Muted>
-        {quotesCheckedAt ? <Muted style={{ fontSize: 12, marginBottom: spacing.sm }}>Última consulta: {formatQuoteDate(quotesCheckedAt)}. Los fines de semana y feriados se muestra el último valor hábil.</Muted> : null}
         {quotesStatus === 'error' ? (
           <Muted style={{ color: colors.warning, marginBottom: spacing.sm }}>No se pudieron actualizar ({quotesError}). Se muestran los últimos valores guardados.</Muted>
         ) : null}
         {data.fxQuotes.map((q) => (
           <ListItem key={q.casa} title={`Dólar ${FX_CASA_LABEL[q.casa]}`}
             subtitle={q.current
-              ? `Compra $ ${formatNumber(q.current.compra)} · Venta $ ${formatNumber(q.current.venta)} · ${q.source === 'api' ? `al ${formatQuoteDate(q.quotedAt)}` : 'cargado a mano'} · ${(() => { const e = effectiveChange(q, trendWindow); return `${e.pct >= 0 ? '+' : ''}${formatNumber(e.pct)}% por mes ${e.fromTrend ? `(tendencia ${trendWindow} meses)` : '(a mano)'}`; })()}`
+              ? `Compra $ ${formatNumber(q.current.compra)} · Venta $ ${formatNumber(q.current.venta)} · ${q.source === 'api' ? `al ${formatQuoteDate(q.quotedAt)}` : 'cargado a mano'}${q.monthlyChangePct ? ` · +${formatNumber(q.monthlyChangePct)}% mensual estimado` : ''}`
               : 'Sin datos todavía'}
             right={<Text style={{ color: colors.primary }}>Ver ›</Text>} onPress={() => router.push(`/cotizacion/${q.casa}`)} />
         ))}
         <View style={{ marginTop: spacing.md }}>
-          <Chips
-            label="Tendencia histórica para proyectar"
-            value={String(trendWindow) as '3' | '6' | '12'}
-            onChange={(w) => updateSettings({ fxTrendMonths: Number(w) as 3 | 6 | 12 })}
-            options={TREND_WINDOWS.map((w) => ({ value: String(w) as '3' | '6' | '12', label: `Últimos ${w} meses` }))}
-          />
-        </View>
-        <View style={{ marginTop: spacing.sm }}>
           <FxChoicePicker
             label="Dólar para consolidar y ver en USD"
             value={data.settings.displayFx}

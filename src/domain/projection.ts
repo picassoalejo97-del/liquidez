@@ -2,7 +2,7 @@
  * Motor de proyección de liquidez. Funciones puras: reciben los datos y el mes
  * inicial y devuelven la proyección. No dependen de la interfaz ni del almacenamiento.
  */
-import { agreementFactor, effectiveChange, FX_CASA_LABEL, fxChoiceLabel, fxRateFor, inflationFactor, percentFactor, type FactorResult } from './assumptions';
+import { agreementFactor, FX_CASA_LABEL, fxChoiceLabel, fxRateFor, inflationFactor, percentFactor, type FactorResult } from './assumptions';
 import { applyFactor, convert, formatNumber, sum } from './money';
 import { comparePeriods, diffMonths, formatPeriodShort, periodRange } from './period';
 import type {
@@ -25,7 +25,7 @@ export function findQuote(data: AppData, choice: FxChoice): FxQuote | undefined 
 /** Cotización de una elección en un mes (null si no hay datos de esa cotización). */
 export function fxFor(data: AppData, choice: FxChoice, period: Period, start: Period): FxInfo | null {
   const q = findQuote(data, choice);
-  return q ? fxRateFor(q, choice.side, period, start, effectiveChange(q, data.settings.fxTrendMonths).pct) : null;
+  return q ? fxRateFor(q, choice.side, period, start) : null;
 }
 
 function inWindow(p: Period, start?: Period, end?: Period): boolean {

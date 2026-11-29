@@ -10,7 +10,6 @@ const START = '2027-01';
 const p = (n: number) => addMonths(START, n);
 const $ = (pesos: number) => pesos * 100;
 const OFICIAL = { casa: 'oficial', side: 'sell' } as const;
-const oficial = (d: AppData) => d.fxQuotes.find((q) => q.casa === 'oficial')!;
 const setOficial = (d: AppData, patch: Partial<FxQuote>) => {
   d.fxQuotes = d.fxQuotes.map((q) => (q.casa === 'oficial' ? { ...q, ...patch } : q));
 };
@@ -360,6 +359,17 @@ describe('migración de datos v1', () => {
     expect(mep).toMatchObject({ current: { compra: 1200, venta: 1200 }, monthlyChangePct: 3, overrides: { [p(2)]: { compra: 1500, venta: 1500 } } });
     expect('fxReferences' in d).toBe(false);
     expect(projectLiquidity(d, START).months[0].lines[0].amounts.ARS).toBe(120000);
+  });
+
+  test('se descartan los campos de la tendencia histórica guardados por la versión anterior', () => {
+    const d = emptyData() as unknown as Record<string, any>;
+    d.fxQuotes[0] = { ...d.fxQuotes[0], changeMode: 'trend', trends: { 6: { monthlyPct: 2 } }, trendsComputedAt: 'x', monthlyChangePct: 1.5 };
+    d.settings.fxTrendMonths = 6;
+    const m = migrateData(d);
+    expect(m.fxQuotes[0]).not.toHaveProperty('trends');
+    expect(m.fxQuotes[0]).not.toHaveProperty('changeMode');
+    expect(m.fxQuotes[0].monthlyChangePct).toBe(1.5);
+    expect(m.settings).not.toHaveProperty('fxTrendMonths');
   });
 
   test('aplicar cotizaciones de mercado solo cambia si hay valores nuevos', () => {

@@ -67,9 +67,19 @@ export function migrateData(raw: unknown): AppData {
   };
 }
 
-/** Garantiza que estén las cuatro cotizaciones (y solo esas). */
+/**
+ * Garantiza que estén las cuatro cotizaciones (y solo esas) y descarta campos de
+ * versiones anteriores (p. ej. la tendencia histórica, que se quitó).
+ */
 function ensureQuotes(d: AppData): AppData {
   const list = Array.isArray(d.fxQuotes) ? d.fxQuotes : [];
-  const fxQuotes: FxQuote[] = FX_CASAS.map((casa) => list.find((q) => q.casa === casa) ?? emptyQuotes().find((q) => q.casa === casa)!);
-  return { ...d, fxQuotes };
+  const fxQuotes: FxQuote[] = FX_CASAS.map((casa) => {
+    const q = list.find((x) => x.casa === casa) ?? emptyQuotes().find((x) => x.casa === casa)!;
+    return {
+      casa: q.casa, current: q.current ?? null, source: q.source, quotedAt: q.quotedAt, fetchedAt: q.fetchedAt,
+      monthlyChangePct: typeof q.monthlyChangePct === 'number' ? q.monthlyChangePct : 0, overrides: q.overrides ?? {},
+    };
+  });
+  const { fxTrendMonths: _old, ...settings } = d.settings as AppData['settings'] & { fxTrendMonths?: unknown };
+  return { ...d, fxQuotes, settings };
 }

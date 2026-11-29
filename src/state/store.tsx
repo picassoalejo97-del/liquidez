@@ -1,13 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { fetchMarketQuotes } from '../cloud/dolarApi';
-import { fetchTrends, todayIso } from '../cloud/history';
 import { deleteMyAccount, deleteRemote, fetchRemote, pushRemote } from '../cloud/remote';
 import { decideInitial, shouldAdoptRemote, type LocalCache } from '../cloud/sync';
 import { demoData, emptyData, hasDemoData, removeDemoData } from '../domain/factory';
 import { currentPeriod } from '../domain/period';
 import { applyMarketQuotes } from '../domain/quotes';
-import { applyTrends } from '../domain/trend';
 import { projectLiquidity } from '../domain/projection';
 import type { AppData, FxQuote, Period, Projection, Settings } from '../domain/types';
 import { clearCache, clearLegacyData, loadCache, loadLegacyData, saveCache } from '../storage/repository';
@@ -47,10 +45,6 @@ interface StoreValue {
   /** Estado de la consulta de cotizaciones a DolarApi. */
   quotesStatus: 'idle' | 'loading' | 'error';
   quotesError?: string;
-  /** Última consulta exitosa a la fuente de cotizaciones (en esta sesión). */
-  quotesCheckedAt?: string;
-  /** Error al calcular la tendencia histórica (se conserva la última calculada). */
-  trendsError?: string;
   refreshQuotes(): void;
 }
 
@@ -71,19 +65,22 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [quotesStatus, setQuotesStatus] = useState<StoreValue['quotesStatus']>('idle');
   const [quotesError, setQuotesError] = useState<string>();
-  const [quotesCheckedAt, setQuotesCheckedAt] = useState<string>();
-  const [trendsError, setTrendsError] = useState<string>();
-  const dataRef = useRef<AppData>(data);
-  dataRef.current = data;
   const lastQuotesFetch = useRef(0);
   const firstRunRef = useRef(false);
-  firstRunRef.current = firstRun;
+  useEffect(() => { firstRunRef.current = firstRun; }, [firstRun]);
 
   // Estado de sincronización que no necesita re-render.
   const cacheRef = useRef<LocalCache | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pushing = useRef(false);
   const alive = useRef(true);
+  // push y schedulePush se llaman entre sí: schedulePush usa la última versión de push vía ref.
+  const pushRef = useRef<() => Promise<void>>(async () => {});
+
+  const schedulePush = useCallback((delay = PUSH_DELAY_MS) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => { void pushRef.current(); }, delay);
+  }, []);
 
   const push = useCallback(async () => {
     const cache = cacheRef.current;
@@ -110,13 +107,8 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     } finally {
       pushing.current = false;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
-
-  const schedulePush = useCallback((delay = PUSH_DELAY_MS) => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => { void push(); }, delay);
-  }, [push]);
+  }, [userId, schedulePush]);
+  useEffect(() => { pushRef.current = push; }, [push]);
 
   // Carga inicial: copia local + nube.
   useEffect(() => {
@@ -230,44 +222,26 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         commit((d) => applyMarketQuotes(d, market, now));
       }
       setQuotesError(undefined);
-      setQuotesCheckedAt(now);
       setQuotesStatus('idle');
     } catch (e) {
       if (!alive.current) return;
       setQuotesError(e instanceof Error ? e.message : String(e));
       setQuotesStatus('error');
     }
-    // Tendencia histórica: se recalcula una vez por día (o al tocar "Actualizar").
-    const today = todayIso();
-    const stale = dataRef.current.fxQuotes.some((q) =>
-      !q.trendsComputedAt || todayIso(new Date(q.trendsComputedAt)) !== today
-      // tendencias calculadas con el método anterior (promedio compuesto)
-      || Object.values(q.trends ?? {}).some((t) => t?.method !== 'median'));
-    if (!force && !stale) return;
-    try {
-      const trends = await fetchTrends(today);
-      if (!alive.current) return;
-      const now = new Date().toISOString();
-      if (firstRunRef.current) setData((prev) => applyTrends(prev, trends, now) ?? prev);
-      else commit((d) => applyTrends(d, trends, now));
-      setTrendsError(undefined);
-    } catch (e) {
-      if (alive.current) setTrendsError(e instanceof Error ? e.message : String(e));
-    }
   }, [commit]);
 
   // Consultar cotizaciones al abrir y al volver a la app (como mucho cada 15 minutos).
   useEffect(() => {
     if (status !== 'ready') return;
-    void refreshQuotes(false);
+    const first = setTimeout(() => { void refreshQuotes(false); }, 0);
     const onActive = () => { void refreshQuotes(false); };
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       const h = () => { if (document.visibilityState === 'visible') onActive(); };
       document.addEventListener('visibilitychange', h);
-      return () => document.removeEventListener('visibilitychange', h);
+      return () => { clearTimeout(first); document.removeEventListener('visibilitychange', h); };
     }
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active') onActive(); });
-    return () => sub.remove();
+    return () => { clearTimeout(first); sub.remove(); };
   }, [status, refreshQuotes]);
 
   const value = useMemo<StoreValue>(() => ({
@@ -325,9 +299,9 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     retryLoad: () => setLoadAttempt((n) => n + 1),
     syncNow: () => { void push(); },
     updateQuote: (quote) => commit((d) => ({ ...d, fxQuotes: d.fxQuotes.map((q) => (q.casa === quote.casa ? quote : q)) })),
-    quotesStatus, quotesError, quotesCheckedAt, trendsError,
+    quotesStatus, quotesError,
     refreshQuotes: () => { void refreshQuotes(true); },
-  }), [status, error, syncStatus, syncError, firstRun, data, startPeriod, commit, userId, push, quotesStatus, quotesError, quotesCheckedAt, trendsError, refreshQuotes]);
+  }), [status, error, syncStatus, syncError, firstRun, data, startPeriod, commit, userId, push, quotesStatus, quotesError, refreshQuotes]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

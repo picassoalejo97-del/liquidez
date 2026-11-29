@@ -23,12 +23,6 @@ export const ITEM_ROUTE: Record<ItemType, string> = {
   income: '/ingreso', fixed: '/gasto', installment: '/cuota', debt: '/deuda', variable: '/variable',
 };
 
-/** "29/05/2026" a partir de "2026-05-29". */
-export function formatIsoDate(iso: string): string {
-  const [y, m, d] = iso.split('-');
-  return `${d}/${m}/${y}`;
-}
-
 /** "29/11 11:57" a partir de una fecha ISO. */
 export function formatQuoteDate(iso?: string): string {
   if (!iso) return '—';

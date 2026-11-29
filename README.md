@@ -147,13 +147,8 @@ La interfaz, la persistencia y la lógica de cálculo están separadas. Las pant
   - La app ofrece solo cuatro cotizaciones: **Oficial, Blue, MEP y Cripto**. El usuario no las crea.
   - Para cada ingreso en USD, y para la conversión general, se elige la cotización y el valor: **compra, promedio entre compra y venta, o venta**.
   - Se consultan al abrir la app y al volver a ella, como mucho cada 15 minutos, además del botón "Actualizar".
-  - Se consultan todos los días: al abrir la app y al volver a ella. Los fines de semana y feriados la fuente devuelve el último valor hábil.
-- **Tendencia histórica:** los meses futuros de cada dólar se proyectan con su propia tendencia, calculada con el historial de **ArgentinaDatos** (https://api.argentinadatos.com/v1/cotizaciones/dolares/{casa}/{AAAA}/{MM}/{DD}), un servicio público y gratuito.
-  - Es la **variación mensual típica**: se toma el promedio entre compra y venta al cierre de cada mes, se calcula la variación de cada mes y se usa la **mediana** de las variaciones de los últimos 3, 6 o 12 meses. La ventana se elige en Supuestos; por defecto son 6 meses.
-  - Con la mediana, los saltos aislados (devaluaciones) no arrastran la tendencia. Por ejemplo, un mes con +50% entre otros de +2% deja la tendencia en alrededor de 2%, mientras que el promedio la hubiera llevado a más de 5%.
-  - Se recalcula una vez por día. Si la fuente falla, se usa la última tendencia calculada.
-  - Para cada dólar se puede pasar a "Porcentaje a mano". También se pueden fijar compra y venta de cualquier mes; los meses siguientes se proyectan desde ahí.
-  - Es una estimación basada en el pasado: no anticipa cambios bruscos de la política cambiaria, y se muestra siempre como *estimado*.
+  - **Próximo sueldo:** en Inicio, cada ingreso en USD muestra su próximo cobro pasado a pesos con la cotización **de hoy** del dólar elegido. Se recalcula cada vez que se actualiza la cotización.
+  - **Proyección:** los meses siguientes se proyectan con un **porcentaje mensual que carga el usuario** para cada dólar. Se carga en el formulario del ingreso o en el detalle de la cotización, y se aplica igual a compra y venta. También se pueden fijar a mano compra y venta de cualquier mes.
   - Si DolarApi no responde, se usa el último valor guardado. Si nunca se pudo obtener, se puede cargar a mano el valor de hoy.
   - Los datos guardados con la versión anterior (cotizaciones creadas por el usuario) se migran solos: cada una se asigna a Oficial, Blue, MEP o Cripto según su nombre, con valor "venta".
 - **Aumentos salariales por convenio o sindicato:** el usuario carga los aumentos publicados (con su fuente, opcional) y los estimados. No hay conexión con sindicatos ni con fuentes oficiales.
