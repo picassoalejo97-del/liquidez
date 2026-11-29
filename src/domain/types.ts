@@ -156,6 +156,8 @@ export interface CardSubscription {
   /** Mes del primer cobro (o el actual, si ya venía cobrándose). */
   startPeriod: Period;
   endPeriod?: Period;
+  /** Evolución del precio (solo en pesos); el importe cargado rige desde startPeriod. */
+  update?: ExpenseUpdateRule;
   isDemo?: boolean;
 }
 

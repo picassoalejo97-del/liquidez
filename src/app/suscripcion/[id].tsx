@@ -4,11 +4,13 @@ import { newId } from '../../domain/factory';
 import { centsToInput } from '../../domain/money';
 import type { CardSubscription, Currency, Period } from '../../domain/types';
 import { useStore } from '../../state/store';
-import { Banner, Button, Card, Chips, Field, Muted, PeriodPicker, Screen } from '../../ui/components';
+import { Banner, Button, Card, Chips, Field, Muted, PeriodPicker, Screen, Title } from '../../ui/components';
 import { colors } from '../../ui/theme';
 import { Errors, FormActions, hasErrors, isNew, requireCents, requireInt, requireText } from '../../ui/form';
 import { CURRENCY_OPTIONS } from '../../ui/labels';
 import { CardPicker } from '../../ui/CardPicker';
+import { ExpenseRuleEditor, useExpenseRule } from '../../ui/ExpenseRuleEditor';
+import { formatPeriodLong } from '../../domain/period';
 
 export default function SubscriptionForm() {
   const { id, cardId: paramCard } = useLocalSearchParams<{ id: string; cardId?: string }>();
@@ -24,6 +26,7 @@ export default function SubscriptionForm() {
   const [chargeDay, setChargeDay] = useState(existing ? String(existing.chargeDay) : '');
   const [start, setStart] = useState<Period>(existing?.startPeriod ?? startPeriod);
   const [end, setEnd] = useState<Period | undefined>(existing?.endPeriod);
+  const ruleState = useExpenseRule(existing?.update, startPeriod);
   const [errors, setErrors] = useState<Errors>({});
 
   if (!isNew(id) && !existing) return <Screen><Banner tone="warning">Esta suscripción ya no existe.</Banner></Screen>;
@@ -41,6 +44,7 @@ export default function SubscriptionForm() {
       chargeDay: requireInt(chargeDay, e, 'chargeDay', 1, 31),
       startPeriod: start,
       endPeriod: end,
+      update: currency === 'ARS' ? ruleState.build(e) : undefined,
       isDemo: existing?.isDemo,
     };
     if (!cards.some((c) => c.id === cardId)) e.card = 'Elegí la tarjeta.';
@@ -70,6 +74,14 @@ export default function SubscriptionForm() {
         )}
         {errors.end ? <Muted style={{ color: colors.negative }}>{errors.end}</Muted> : null}
       </Card>
+      {currency === 'ARS' ? (
+        <Card>
+          <Title>¿Cómo evoluciona el precio?</Title>
+          <Muted style={{ marginBottom: 8 }}>El importe cargado es el del primer cobro ({formatPeriodLong(start)}). Desde ahí se proyecta con esta regla.</Muted>
+          <ExpenseRuleEditor state={ruleState} errors={errors} settings={data.settings}
+            percentHint="Ej.: un servicio que sube 15% cada 3 meses." />
+        </Card>
+      ) : null}
       <FormActions onSave={save} onDelete={existing ? () => remove('cardSubscriptions', existing.id) : undefined} />
     </Screen>
   );

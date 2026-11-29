@@ -135,3 +135,34 @@ describe('tarjetas: migración', () => {
     expect(migrateCards(m)).toBe(m);
   });
 });
+
+describe('tarjetas: suscripciones con evolución de precio', () => {
+  const sub = (update?: import('../types').ExpenseUpdateRule, currency: 'ARS' | 'USD' = 'ARS') => ({
+    id: 's', cardId: 'v', name: 'Streaming', amountCents: 1000_00, currency, frequency: 'monthly' as const, chargeDay: 1, startPeriod: '2026-11', update,
+  });
+
+  test('ajuste % manual: sube desde el primer ajuste', () => {
+    const d = base();
+    d.cardSubscriptions = [sub({ type: 'percent', percent: 10, everyMonths: 3, firstPeriod: '2027-01' })];
+    expect(cardBill(d, visa, '2026-12', '2026-11').totals.ARS).toBe(1000_00); // cobro de nov
+    expect(cardBill(d, visa, '2027-02', '2026-11').totals.ARS).toBe(1100_00); // cobro de ene
+    expect(cardBill(d, visa, '2027-05', '2026-11').totals.ARS).toBe(1210_00); // cobro de abr
+  });
+
+  test('evolución estimada: sigue la inflación y la línea queda estimada', () => {
+    const d = base();
+    d.settings = { ...d.settings, inflationMonthlyPct: 2, inflationAuto: false };
+    d.cardSubscriptions = [sub({ type: 'inflation' })];
+    const bill = cardBill(d, visa, '2027-01', '2026-11'); // cobro de dic: 1 mes de inflación
+    expect(bill.totals.ARS).toBe(1020_00);
+    expect(bill.parts[0].estimated).toBe(true);
+    const line = projectLiquidity(d, '2027-01', 1, undefined, 0, '2026-11').months[0].lines[0];
+    expect(line.status.ARS).toBe('estimated');
+  });
+
+  test('en dólares no se aplica evolución', () => {
+    const d = base();
+    d.cardSubscriptions = [sub({ type: 'inflation' }, 'USD')];
+    expect(cardBill(d, visa, '2027-06', '2026-11').totals.USD).toBe(1000_00);
+  });
+});

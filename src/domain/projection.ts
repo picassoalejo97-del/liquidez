@@ -286,7 +286,7 @@ export function projectLiquidity(
       const usd = bill.totals.USD;
       if (ars === 0 && usd === 0) continue;
       const past = comparePeriods(p, todayPeriod) < 0;
-      const native: ValueStatus = past ? 'real' : 'confirmed';
+      const native: ValueStatus = past ? 'real' : bill.parts.some((x) => x.estimated) ? 'estimated' : 'confirmed';
       const day = bill.statement?.dueDay ?? card.dueDay;
       const what = bill.statement
         ? 'Resumen importado'
@@ -302,7 +302,7 @@ export function projectLiquidity(
         const total = ars + convert(usd, 'USD', 'ARS', fx?.rate ?? 0);
         lines.push(buildLine(
           { ...base, originalCents: total, currency: 'ARS', explanation: `${what} · incluye ${formatMoney(usd, 'USD')} pagados en pesos` },
-          past ? 'real' : worst('confirmed', fxStatus(fx)), displayFx,
+          past ? 'real' : worst(native, fxStatus(fx)), displayFx,
         ));
       }
     }

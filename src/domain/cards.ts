@@ -3,7 +3,9 @@
  * suscripción, cuánto suma cada resumen y cómo se concilia un resumen importado.
  * Funciones puras.
  */
-import { CARD_FX_DEFAULT } from './assumptions';
+import { CARD_FX_DEFAULT, inflationFactor, percentFactor, type FactorResult } from './assumptions';
+import { effectiveInflationPct } from './inflation';
+import { applyFactor } from './money';
 import { addMonths, comparePeriods, diffMonths, makePeriod } from './period';
 import type {
   AppData, CardCharge, CardInstallment, CardStatement, CardSubscription, Cents, CreditCard, Currency, FxChoice, Period,
@@ -39,14 +41,26 @@ function subscriptionChargesIn(sub: CardSubscription, m: Period): boolean {
   return sub.frequency === 'monthly' || diffMonths(sub.startPeriod, m) % 12 === 0;
 }
 
-/** Cobros de una suscripción que se pagan en el mes `p` (se buscan en los 2 meses previos). */
-export function subscriptionChargesPaidIn(card: CreditCard, sub: CardSubscription, p: Period): number {
-  let n = 0;
-  for (let k = 0; k <= 2; k++) {
+/** Meses de cobro de una suscripción que se pagan en el mes `p` (se buscan en los 2 meses previos). */
+export function subscriptionChargesPaidIn(card: CreditCard, sub: CardSubscription, p: Period): Period[] {
+  const out: Period[] = [];
+  for (let k = 2; k >= 0; k--) {
     const m = addMonths(p, -k);
-    if (subscriptionChargesIn(sub, m) && paymentPeriodFor(card, m, sub.chargeDay) === p) n++;
+    if (subscriptionChargesIn(sub, m) && paymentPeriodFor(card, m, sub.chargeDay) === p) out.push(m);
   }
-  return n;
+  return out;
+}
+
+/**
+ * Importe de un cobro de la suscripción en el mes `m`, con su evolución de precio
+ * (solo en pesos: importe fijo, ajuste % manual o inflación estimada).
+ */
+export function subscriptionAmount(d: AppData, sub: CardSubscription, m: Period): { cents: Cents; estimated: boolean } {
+  const rule = sub.currency === 'ARS' ? sub.update : undefined;
+  let f: FactorResult = { factor: 1, estimated: false, notes: [] };
+  if (rule?.type === 'percent') f = percentFactor(rule, sub.startPeriod, m);
+  else if (rule?.type === 'inflation') f = inflationFactor(effectiveInflationPct(d.settings), sub.startPeriod, m);
+  return { cents: applyFactor(sub.amountCents, f.factor), estimated: f.estimated };
 }
 
 /** Cuota de una compra que se paga en `p` (con la misma lógica que las cuotas sueltas). */
@@ -65,6 +79,8 @@ export interface CardBillPart {
   amountCents: Cents;
   currency: Currency;
   detail: string;
+  /** Incluye una evolución de precio estimada. */
+  estimated?: boolean;
 }
 
 export interface CardBill {
@@ -103,8 +119,15 @@ export function cardBill(d: AppData, card: CreditCard, p: Period, todayPeriod: P
   }
   for (const sub of d.cardSubscriptions ?? []) {
     if (sub.cardId !== card.id) continue;
-    const n = subscriptionChargesPaidIn(card, sub, p);
-    if (n > 0) parts.push({ kind: 'subscription', id: sub.id, name: sub.name, amountCents: sub.amountCents * n, currency: sub.currency, detail: sub.frequency === 'annual' ? 'Suscripción anual' : 'Suscripción mensual' });
+    const months = subscriptionChargesPaidIn(card, sub, p);
+    if (months.length === 0) continue;
+    const amounts = months.map((m) => subscriptionAmount(d, sub, m));
+    const estimated = amounts.some((a) => a.estimated);
+    parts.push({
+      kind: 'subscription', id: sub.id, name: sub.name, currency: sub.currency, estimated,
+      amountCents: amounts.reduce((acc, a) => acc + a.cents, 0),
+      detail: `${sub.frequency === 'annual' ? 'Suscripción anual' : 'Suscripción mensual'}${estimated ? ' (precio estimado)' : ''}`,
+    });
   }
   const totals: Record<Currency, Cents> = { ARS: 0, USD: 0 };
   for (const x of parts) totals[x.currency] += x.amountCents;

@@ -2,16 +2,16 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Switch, Text } from 'react-native';
 import { newId } from '../../domain/factory';
-import { centsToInput, formatNumber, numberToInput } from '../../domain/money';
+import { centsToInput } from '../../domain/money';
 import { addMonths } from '../../domain/period';
-import type { Currency, ExpenseFrequency, ExpenseUpdateRule, FixedExpense, FxChoice } from '../../domain/types';
+import type { Currency, ExpenseFrequency, FixedExpense, FxChoice } from '../../domain/types';
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
-import { effectiveInflationPct, usesAutoInflation } from '../../domain/inflation';
 import { useStore } from '../../state/store';
 import { Banner, Card, Chips, Field, Muted, PeriodPicker, Row, Screen, Title } from '../../ui/components';
-import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireInt, requireNumber, requireText } from '../../ui/form';
+import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireText } from '../../ui/form';
 import { CURRENCY_OPTIONS, EXPENSE_FREQ_LABEL } from '../../ui/labels';
 import { MonthlyAdjustments } from '../../ui/MonthlyAdjustments';
+import { ExpenseRuleEditor, useExpenseRule } from '../../ui/ExpenseRuleEditor';
 import { colors, spacing } from '../../ui/theme';
 
 const CATEGORIES = ['Vivienda', 'Impuestos', 'Servicios', 'Salud', 'Seguros', 'Suscripciones', 'Educación', 'Otros'];
@@ -30,21 +30,14 @@ export default function FixedExpenseForm() {
   const [dueDay, setDueDay] = useState(existing?.dueDay ? String(existing.dueDay) : '');
   const [start, setStart] = useState(existing?.startPeriod ?? startPeriod);
   const [end, setEnd] = useState(existing?.endPeriod);
-  const [rule, setRule] = useState<ExpenseUpdateRule['type']>(existing?.update.type ?? 'fixed');
-  const pr = existing?.update.type === 'percent' ? existing.update : undefined;
-  const [pct, setPct] = useState(pr ? numberToInput(pr.percent) : '');
-  const [every, setEvery] = useState(pr ? String(pr.everyMonths) : '3');
-  const [firstPeriod, setFirstPeriod] = useState(pr?.firstPeriod ?? addMonths(startPeriod, 1));
+  const ruleState = useExpenseRule(existing?.update, startPeriod);
   const [errors, setErrors] = useState<Errors>({});
 
   if (!isNew(id) && !existing) return <Screen><Banner tone="warning">Este gasto ya no existe.</Banner></Screen>;
 
   const save = () => {
     const e: Errors = {};
-    let update: ExpenseUpdateRule = { type: 'fixed' };
-    if (rule === 'percent') {
-      update = { type: 'percent', percent: requireNumber(pct, e, 'pct', -100, 1000), everyMonths: requireInt(every, e, 'every', 1, 24), firstPeriod };
-    } else if (rule === 'inflation') update = { type: 'inflation' };
+    const update = ruleState.build(e);
     if (end && end < start) e.end = 'La fecha de fin no puede ser anterior al inicio.';
     const item: FixedExpense = {
       id: existing?.id ?? newId('exp'),
@@ -93,22 +86,7 @@ export default function FixedExpenseForm() {
 
       <Card>
         <Title>¿Cómo se actualiza?</Title>
-        <Chips value={rule} onChange={setRule} options={[
-          { value: 'fixed', label: 'Importe fijo' },
-          { value: 'percent', label: 'Ajuste % manual' },
-          { value: 'inflation', label: 'Evolución estimada' },
-        ]} />
-        {rule === 'percent' ? (
-          <>
-            <Field label="Aumento (%)" value={pct} onChangeText={setPct} keyboardType="decimal-pad" placeholder="Ej: 10" error={errors.pct}
-              hint="Ej.: un alquiler que se ajusta 10% cada 4 meses." />
-            <Field label="Cada cuántos meses" value={every} onChangeText={setEvery} keyboardType="number-pad" error={errors.every} />
-            <PeriodPicker label="Primer ajuste" value={firstPeriod} onChange={setFirstPeriod} />
-          </>
-        ) : null}
-        {rule === 'inflation' ? (
-          <Muted>Usa la inflación mensual estimada de Supuestos (hoy {formatNumber(effectiveInflationPct(data.settings))}%{usesAutoInflation(data.settings) ? ', promedio del último año según el INDEC' : ''}).</Muted>
-        ) : null}
+        <ExpenseRuleEditor state={ruleState} errors={errors} settings={data.settings} />
       </Card>
 
       {existing ? (

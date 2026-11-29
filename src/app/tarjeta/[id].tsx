@@ -11,6 +11,7 @@ import { useStore } from '../../state/store';
 import { Banner, Button, Card, Chips, DemoBadge, Divider, Field, ListItem, Muted, Row, Screen, Title } from '../../ui/components';
 import { Errors, FormActions, hasErrors, isNew, requireInt, requireText } from '../../ui/form';
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
+import { expenseRuleLabel } from '../../ui/labels';
 import { colors, spacing } from '../../ui/theme';
 
 const amount = (cents: number, cur: Currency) => <Text style={{ fontWeight: '600', color: colors.text }}>{formatMoney(cents, cur)}</Text>;
@@ -164,7 +165,7 @@ export default function CardScreen() {
         <Title right={<Button small variant="secondary" title="+ Agregar" onPress={() => router.push(`/suscripcion/nuevo?cardId=${cardId}`)} />}>Suscripciones</Title>
         {subs.length === 0 ? <Muted>Streaming, música, software, gimnasio… lo que se debita todos los meses (o todos los años) de esta tarjeta.</Muted> : subs.map((s) => (
           <ListItem key={s.id} title={s.name} badges={s.isDemo ? <DemoBadge /> : null}
-            subtitle={`${s.frequency === 'annual' ? 'Anual' : 'Mensual'} · se cobra el día ${s.chargeDay}${s.endPeriod ? ` · hasta ${formatPeriodShort(s.endPeriod)}` : ''}`}
+            subtitle={`${s.frequency === 'annual' ? 'Anual' : 'Mensual'} · se cobra el día ${s.chargeDay}${s.endPeriod ? ` · hasta ${formatPeriodShort(s.endPeriod)}` : ''}${s.currency === 'ARS' && s.update && s.update.type !== 'fixed' ? ` · ${expenseRuleLabel(s.update)}` : ''}`}
             right={amount(s.amountCents, s.currency)} onPress={() => router.push(`/suscripcion/${s.id}`)} />
         ))}
       </Card>
