@@ -19,13 +19,9 @@ describe('rango de meses', () => {
     expect(firstDataPeriod(d)).toBe('2026-01'); // 4 cuotas pagadas antes de mayo
   });
 
-  test('hoy noviembre, datos desde enero: el inicio arranca en enero', () => {
-    expect(defaultRange(data({ incomes: [sueldo({})] }), NOV)).toEqual({ from: '2026-01', to: '2027-10' });
-  });
-
-  test('sin datos anteriores, arranca hoy y muestra 12 meses', () => {
-    expect(defaultRange(data({ incomes: [sueldo({ startPeriod: '2027-02' })] }), NOV)).toEqual({ from: NOV, to: '2027-10' });
-    expect(defaultRange(data(), NOV)).toEqual({ from: NOV, to: '2027-10' });
+  test('por defecto, la proyección arranca el mes que viene (12 meses), aunque haya datos anteriores', () => {
+    expect(defaultRange(data({ incomes: [sueldo({})] }), NOV)).toEqual({ from: '2026-12', to: '2027-11' });
+    expect(defaultRange(data(), '2026-12')).toEqual({ from: '2027-01', to: '2027-12' });
   });
 
   test('el rango se ajusta: desde ≤ hasta y como máximo 36 meses', () => {

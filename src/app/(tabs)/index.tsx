@@ -1,23 +1,22 @@
 import { router } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import { Text, View } from 'react-native';
-import { formatNumber } from '../../domain/money';
-import { formatPeriodLong, formatPeriodShort } from '../../domain/period';
-import { negativeMonths, projectRange } from '../../domain/projection';
+import { formatMoney } from '../../domain/money';
+import { addMonths, capitalize, formatPeriodLong, formatPeriodShort } from '../../domain/period';
+import { negativeMonths } from '../../domain/projection';
+import { monthItems, untilNextPay, upcomingPayments } from '../../domain/today';
 import { useStore } from '../../state/store';
 import { CurrencyToggle } from '../../ui/CurrencyToggle';
-import { Banner, Button, Card, Divider, Money, Muted, Row, Screen, Title } from '../../ui/components';
+import { Banner, Button, Card, Chips, Divider, Money, Muted, Row, Screen, Title } from '../../ui/components';
 import { LiquidityChart } from '../../ui/LiquidityChart';
 import { RangePicker } from '../../ui/RangePicker';
-import { StatusBreakdownView } from '../../ui/StatusBreakdownView';
 import { UsdSalaryCard } from '../../ui/UsdSalaryCard';
 import { colors, spacing } from '../../ui/theme';
 
-const FX_SOURCE_LABEL = { current: 'hoy', manual: 'cargada a mano', projected: 'valor de hoy' } as const;
-
 export default function Dashboard() {
-  const { data, projection, firstRun, hasDemo, loadDemo, clearDemo, startEmpty } = useStore();
+  const { data, projection, near, firstRun, hasDemo, loadDemo, clearDemo, startEmpty } = useStore();
   const cur = data.settings.displayCurrency;
+  const [liqMode, setLiqMode] = useState<'next' | 'range'>('next');
 
   if (firstRun) {
     return (
@@ -38,13 +37,35 @@ export default function Dashboard() {
     );
   }
 
-  // El mes en curso (aunque el rango elegido no lo incluya).
-  const month = projection.months.find((m) => m.period === projection.todayPeriod)
-    ?? projectRange(data, { from: projection.todayPeriod, to: projection.todayPeriod }, projection.todayPeriod, new Date().getDate()).months[0];
-  const t = month.totals[cur];
-  // Las alertas miran solo del mes en curso en adelante.
-  const neg = negativeMonths({ ...projection, months: projection.months.filter((m) => m.period >= projection.todayPeriod) }, cur);
+  const todayDay = new Date().getDate();
+  const thisMonth = near.months.find((m) => m.period === near.todayPeriod);
+  const nextMonth = near.months.find((m) => m.period === addMonths(near.todayPeriod, 1));
+  const until = untilNextPay(near, todayDay, cur);
+  const upcoming = upcomingPayments(near, cur, 5);
+  const expensesThisMonth = thisMonth ? monthItems(thisMonth, 'out', cur) : [];
+  const paidCount = expensesThisMonth.filter((i) => i.line.paid).length;
+  const pendingThisMonth = expensesThisMonth.filter((i) => !i.line.paid).reduce((a, i) => a + i.amountCents, 0);
+  // Las alertas miran los meses proyectados (desde el mes que viene).
+  const futureMonths = projection.months.filter((m) => m.period > projection.todayPeriod);
+  const neg = negativeMonths({ ...projection, months: futureMonths }, cur);
   const isEmpty = data.incomes.length + data.fixedExpenses.length + data.installments.length + data.debts.length + data.variableExpenses.length === 0;
+
+  // Liquidez proyectada: el mes que viene, o el período elegido.
+  const rangeTotals = futureMonths.reduce(
+    (a, m) => ({ income: a.income + m.totals[cur].income, expense: a.expense + m.totals[cur].expense, result: a.result + m.totals[cur].result }),
+    { income: 0, expense: 0, result: 0 },
+  );
+  const lastBalance = futureMonths.length ? futureMonths[futureMonths.length - 1].totals[cur].balance : null;
+  const projected = liqMode === 'next' && nextMonth
+    ? { label: `${capitalize(formatPeriodLong(nextMonth.period))}`, ...nextMonth.totals[cur], balance: nextMonth.totals[cur].balance }
+    : { label: futureMonths.length ? `${formatPeriodShort(futureMonths[0].period)} a ${formatPeriodShort(futureMonths[futureMonths.length - 1].period)}` : 'Sin meses futuros en el período', ...rangeTotals, balance: lastBalance };
+
+  const monthName = (period: string) => formatPeriodShort(period).split(' ')[0];
+  const isOverdue = (period: string, day?: number) => period === near.todayPeriod && day !== undefined && day < todayDay;
+  const dateLabel = (period: string, day?: number) => {
+    if (day) return isOverdue(period, day) ? `Venció el ${day}` : `${day} ${monthName(period)}`;
+    return period === near.todayPeriod ? 'Este mes' : `En ${monthName(period)}`;
+  };
 
   return (
     <Screen>
@@ -57,12 +78,10 @@ export default function Dashboard() {
         <Banner key={w} tone="warning" action={<Button small variant="secondary" title="Configurar" onPress={() => router.push('/supuestos')} />}>{w}</Banner>
       ))}
 
-      <CurrencyToggle />
-
       {isEmpty ? (
         <Card>
           <Title>Primeros pasos</Title>
-          <Muted>1. Cargá al menos un ingreso.  2. Cargá tus gastos fijos, cuotas y deudas.  3. Revisá la cotización del dólar en Supuestos.</Muted>
+          <Muted>1. Cargá tu saldo de hoy y tu sueldo.  2. Cargá tus gastos fijos, cuotas y deudas.  3. Revisá el dólar en Supuestos.</Muted>
           <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
             <Button title="Agregar un ingreso" onPress={() => router.push('/ingreso/nuevo')} />
             <Button variant="secondary" title="Agregar un gasto" onPress={() => router.push('/gastos')} />
@@ -70,51 +89,101 @@ export default function Dashboard() {
         </Card>
       ) : null}
 
-      <UsdSalaryCard />
-
+      {/* 1. Cuánto te queda hasta el próximo cobro */}
       <Card>
-        <Title>Liquidez actual</Title>
-        {projection.initialBalance ? (
+        {until.next ? (
           <>
-            <Money cents={projection.initialBalance[cur]} currency={cur} style={{ fontSize: 26 }} />
-            <Muted>Suma de {data.balances.length} saldo(s) cargado(s){data.balances.some((b) => b.currency !== cur) ? ', convertidos con la cotización actual' : ''}.</Muted>
+            <Muted>Hasta tu próximo cobro · {until.next.day ? `${until.next.day} de ` : ''}{formatPeriodLong(until.next.period)}</Muted>
+            {until.available !== null ? (
+              <>
+                <Text style={{ fontSize: 15, color: colors.text, marginTop: 4 }}>Te quedan</Text>
+                <Money cents={until.available} currency={cur} colored style={{ fontSize: 30 }} />
+                <Muted style={{ fontSize: 13, marginTop: 4 }}>
+                  Saldo de hoy {formatMoney(until.balance!, cur, { decimals: false })} − falta pagar {formatMoney(until.pendingTotal, cur, { decimals: false })}
+                </Muted>
+              </>
+            ) : (
+              <>
+                <Text style={{ color: colors.text, marginTop: 4 }}>
+                  Falta pagar <Text style={{ fontWeight: '700' }}>{formatMoney(until.pendingTotal, cur, { decimals: false })}</Text> hasta ese día.
+                </Text>
+                <Muted style={{ marginTop: 4 }}>Cargá cuánto tenés hoy para saber cuánto te queda.</Muted>
+                <View style={{ marginTop: spacing.sm }}>
+                  <Button small variant="secondary" title="Cargar mi saldo de hoy" onPress={() => router.push('/saldo/nuevo')} />
+                </View>
+              </>
+            )}
+            <Muted style={{ fontSize: 12, marginTop: spacing.sm }}>
+              Vas a cobrar {formatMoney(until.next.amountCents, cur, { decimals: false })} ({until.next.names.join(', ')}).
+            </Muted>
           </>
         ) : (
-          <>
-            <Muted>No cargaste saldos. Es opcional: sin saldos vas a ver el resultado de cada mes, pero no un saldo acumulado.</Muted>
-            <View style={{ marginTop: spacing.sm }}>
-              <Button small variant="secondary" title="Cargar un saldo" onPress={() => router.push('/saldo/nuevo')} />
-            </View>
-          </>
+          <Muted>No hay cobros cargados. Agregá tu sueldo para ver cuánto te queda hasta cobrar.</Muted>
         )}
       </Card>
 
-      <Card onPress={() => router.push(`/mes/${month.period}`)}>
-        <Title right={<Text style={{ color: colors.primary }}>Ver detalle ›</Text>}>
-          Este mes · {formatPeriodLong(month.period)}
-        </Title>
-        <Row><Text style={{ color: colors.text }}>Ingresos estimados</Text><Money cents={t.income} currency={cur} style={{ color: colors.income }} /></Row>
-        <StatusBreakdownView breakdown={t.incomeByStatus} currency={cur} />
-        <Divider />
-        <Row><Text style={{ color: colors.text }}>Gastos comprometidos</Text><Money cents={t.expense} currency={cur} style={{ color: colors.expense }} /></Row>
-        <StatusBreakdownView breakdown={t.expenseByStatus} currency={cur} />
-        <Divider />
-        {month.collected.length ? (
-          <Muted style={{ fontSize: 12, marginTop: 4 }}>
-            Ya cobrado (no se cuenta): {month.collected.map((c) => `${c.name} (día ${c.payDay})`).join(', ')}.
-          </Muted>
-        ) : null}
-        <Row><Text style={{ color: colors.text, fontWeight: '700' }}>Resultado del mes</Text><Money cents={t.result} currency={cur} colored sign style={{ fontSize: 18 }} /></Row>
-        {t.balance !== null ? (
-          <Row style={{ marginTop: 6 }}><Text style={{ color: colors.text }}>Saldo estimado al cierre</Text><Money cents={t.balance} currency={cur} colored /></Row>
-        ) : null}
-        {month.displayFx ? (
-          <Muted style={{ marginTop: 8, fontSize: 12 }}>
-            Dólar {month.displayFx.referenceName}: ${formatNumber(month.displayFx.rate)} ({FX_SOURCE_LABEL[month.displayFx.source]})
-          </Muted>
+      {/* 2. Aviso de meses en negativo */}
+      {neg.result.length || neg.balance.length ? (
+        <Banner tone="danger" action={<Button small variant="secondary" title="Ver" onPress={() => router.push('/proyeccion')} />}>
+          {neg.balance.length
+            ? `Tu saldo quedaría en negativo en ${neg.balance.map(formatPeriodShort).join(', ')}.`
+            : `Gastarías más de lo que cobrás en ${neg.result.map(formatPeriodShort).join(', ')}.`}
+        </Banner>
+      ) : null}
+
+      {/* 3. Próximos pagos grandes */}
+      <Card>
+        <Title right={<Button small variant="ghost" title="Marcar pagos ›" onPress={() => router.push('/este-mes')} />}>Próximos pagos</Title>
+        {upcoming.length ? upcoming.map((i) => (
+          <Row key={`${i.period}-${i.key}`} style={{ paddingVertical: 6 }}>
+            <Text style={{ width: 76, color: isOverdue(i.period, i.day) ? colors.warning : colors.muted, fontSize: 13 }}>{dateLabel(i.period, i.day)}</Text>
+            <Text style={{ flex: 1, color: colors.text }} numberOfLines={1}>{i.line.name}</Text>
+            <Money cents={i.amountCents} currency={cur} decimals={false} />
+          </Row>
+        )) : <Muted>No hay pagos pendientes para este mes ni el próximo.</Muted>}
+        {upcoming.some((i) => isOverdue(i.period, i.day)) ? (
+          <Muted style={{ fontSize: 12, marginTop: spacing.xs, color: colors.warning }}>Los vencidos siguen contando como pendientes: si ya los pagaste, marcalos en «Marcar pagos».</Muted>
         ) : null}
       </Card>
 
+      {/* 4. Este mes */}
+      {thisMonth ? (
+        <Card onPress={() => router.push('/este-mes')}>
+          <Title right={<Text style={{ color: colors.primary }}>Marcar pagos ›</Text>}>Este mes · {formatPeriodLong(thisMonth.period)}</Title>
+          <Row>
+            <Text style={{ color: colors.text }}>Pagaste {paidCount} de {expensesThisMonth.length} gastos</Text>
+            <Text style={{ color: colors.text }}>Falta <Text style={{ fontWeight: '700', color: colors.expense }}>{formatMoney(pendingThisMonth, cur, { decimals: false })}</Text></Text>
+          </Row>
+          <View style={{ height: 6, backgroundColor: colors.border, borderRadius: 3, marginTop: spacing.sm, overflow: 'hidden' }}>
+            <View style={{ width: `${expensesThisMonth.length ? (paidCount / expensesThisMonth.length) * 100 : 0}%`, height: 6, backgroundColor: colors.positive }} />
+          </View>
+        </Card>
+      ) : null}
+
+      <UsdSalaryCard />
+
+      {/* 5. Liquidez proyectada */}
+      <Card>
+        <Title>Liquidez proyectada</Title>
+        <Chips value={liqMode} onChange={setLiqMode} options={[{ value: 'next', label: 'Próximo mes' }, { value: 'range', label: 'Período elegido' }]} />
+        <Muted style={{ marginTop: -spacing.xs, marginBottom: spacing.sm }}>{projected.label}{liqMode === 'range' ? ' (el período del gráfico, más abajo)' : ''}</Muted>
+        <Row><Text style={{ color: colors.text }}>Ingresos</Text><Money cents={projected.income} currency={cur} style={{ color: colors.income }} /></Row>
+        <Row style={{ marginTop: 4 }}><Text style={{ color: colors.text }}>Gastos</Text><Money cents={projected.expense} currency={cur} style={{ color: colors.expense }} /></Row>
+        <Divider />
+        <Row><Text style={{ color: colors.text, fontWeight: '700' }}>{liqMode === 'next' ? 'Resultado del mes' : 'Resultado del período'}</Text><Money cents={projected.result} currency={cur} colored sign style={{ fontSize: 18 }} /></Row>
+        {projected.balance !== null ? (
+          <Row style={{ marginTop: 6 }}><Text style={{ color: colors.text }}>{liqMode === 'next' ? 'Saldo al cierre' : 'Saldo al final'}</Text><Money cents={projected.balance} currency={cur} colored /></Row>
+        ) : (
+          <Muted style={{ fontSize: 12, marginTop: 6 }}>Cargá tus saldos de hoy para ver el saldo proyectado.</Muted>
+        )}
+        {nextMonth && liqMode === 'next' ? (
+          <View style={{ marginTop: spacing.sm }}>
+            <Button small variant="ghost" title="Ver detalle del mes ›" onPress={() => router.push(`/mes/${nextMonth.period}`)} />
+          </View>
+        ) : null}
+      </Card>
+
+      {/* 6. Mes a mes */}
       <Card>
         <Title>Liquidez mes a mes</Title>
         <RangePicker />
@@ -122,24 +191,7 @@ export default function Dashboard() {
         <Muted style={{ marginTop: 6, fontSize: 12 }}>Tocá un mes del gráfico para ver su detalle.</Muted>
       </Card>
 
-      <Card>
-        <Title>Alertas</Title>
-        {neg.result.length === 0 && neg.balance.length === 0 ? (
-          <Muted>No se prevén meses con resultado ni saldo negativo.</Muted>
-        ) : (
-          <View style={{ gap: 6 }}>
-            {neg.result.length > 0 ? (
-              <Text style={{ color: colors.negative }}>Resultado mensual negativo en: {neg.result.map(formatPeriodShort).join(', ')}</Text>
-            ) : null}
-            {neg.balance.length > 0 ? (
-              <Text style={{ color: colors.negative }}>Saldo acumulado negativo en: {neg.balance.map(formatPeriodShort).join(', ')}</Text>
-            ) : null}
-          </View>
-        )}
-        <View style={{ marginTop: spacing.md }}>
-          <Button small variant="secondary" title="Ver proyección completa" onPress={() => router.push('/proyeccion')} />
-        </View>
-      </Card>
+      <CurrencyToggle />
     </Screen>
   );
 }

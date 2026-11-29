@@ -102,7 +102,7 @@ export default function ImportStatement() {
       if (cents === null || cents <= 0) return setError(`Revisá el importe de "${d.description}".`);
       const inst = toInstallment(
         { description: d.description.trim(), installment: n, total, amountCents: cents, currency: d.currency, raw: d.raw },
-        due, card, newId('ins'), alreadyPaid,
+        due, card, newId('ins'), alreadyPaid, detectedDue?.day,
       );
       if (!inst) continue;
       out.push(d.currency === 'USD' ? { ...inst, fx } : inst);

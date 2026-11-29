@@ -87,15 +87,15 @@ export function demoData(start: Period): AppData {
     installments: [
       {
         id: 'demo-tv', description: 'Televisor (demo)', installmentCents: 8_000_000, currency: 'ARS',
-        totalInstallments: 6, paidInstallments: 2, nextPeriod: start, card: 'Tarjeta A', isDemo: true,
+        totalInstallments: 6, paidInstallments: 2, nextPeriod: start, card: 'Tarjeta A', dueDay: 10, isDemo: true,
       },
       {
         id: 'demo-flight', description: 'Pasajes (demo)', installmentCents: 15_000, currency: 'USD',
-        totalInstallments: 3, paidInstallments: 0, nextPeriod: p(1), card: 'Tarjeta B', isDemo: true,
+        totalInstallments: 3, paidInstallments: 0, nextPeriod: p(1), card: 'Tarjeta B', dueDay: 12, isDemo: true,
       },
     ],
     debts: [
-      { id: 'demo-loan', name: 'Préstamo personal (demo)', installmentCents: 18_000_000, currency: 'ARS', remainingInstallments: 9, nextPeriod: start, isDemo: true },
+      { id: 'demo-loan', name: 'Préstamo personal (demo)', installmentCents: 18_000_000, currency: 'ARS', remainingInstallments: 9, nextPeriod: start, dueDay: 15, isDemo: true },
     ],
     variableExpenses: [
       {

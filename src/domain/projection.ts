@@ -13,6 +13,11 @@ import type {
 } from './types';
 
 export const HORIZON_MONTHS = 12;
+
+/** Clave de un concepto para marcarlo como pagado: 'fixed:abc'. */
+export function lineKey(l: { itemType: string; itemId: string }): string {
+  return `${l.itemType}:${l.itemId}`;
+}
 export const CURRENCIES: Currency[] = ['ARS', 'USD'];
 
 const STATUS_RANK: Record<ValueStatus, number> = { real: 0, confirmed: 1, estimated: 2 };
@@ -228,7 +233,7 @@ export function projectLiquidity(
         if (!fx) warnings.add(`No hay datos de la cotización ${FX_CASA_LABEL[choice.casa]} para convertir "${inc.name}".`);
       }
       lines.push(buildLine(
-        { itemId: inc.id, itemType: 'income', name: inc.name, direction: 'in', originalCents: v.cents, currency: inc.currency, explanation: v.explanation, isDemo: inc.isDemo },
+        { itemId: inc.id, itemType: 'income', name: inc.name, direction: 'in', day: inc.payDay, originalCents: v.cents, currency: inc.currency, explanation: v.explanation, isDemo: inc.isDemo },
         v.status, fx,
       ));
     }
@@ -239,7 +244,7 @@ export function projectLiquidity(
       const v = fixedExpenseValue(data, e, p);
       if (v.cents === 0) continue;
       lines.push(buildLine(
-        { itemId: e.id, itemType: 'fixed', name: e.name, direction: 'out', originalCents: v.cents, currency: e.currency, explanation: v.explanation, isDemo: e.isDemo },
+        { itemId: e.id, itemType: 'fixed', name: e.name, direction: 'out', day: e.dueDay, originalCents: v.cents, currency: e.currency, explanation: v.explanation, isDemo: e.isDemo },
         v.status, expenseFx(e),
       ));
     }
@@ -254,7 +259,7 @@ export function projectLiquidity(
       const number = ins.paidInstallments + k + 1;
       lines.push(buildLine(
         {
-          itemId: ins.id, itemType: 'installment', name: ins.description, direction: 'out',
+          itemId: ins.id, itemType: 'installment', name: ins.description, direction: 'out', day: ins.dueDay,
           originalCents: ins.installmentCents, currency: ins.currency, isDemo: ins.isDemo,
           explanation: `Cuota ${number} de ${ins.totalInstallments}${ins.card ? ` · ${ins.card}` : ''}`,
         },
@@ -268,7 +273,7 @@ export function projectLiquidity(
       if (d.endPeriod && comparePeriods(p, d.endPeriod) > 0) continue;
       lines.push(buildLine(
         {
-          itemId: d.id, itemType: 'debt', name: d.name, direction: 'out',
+          itemId: d.id, itemType: 'debt', name: d.name, direction: 'out', day: d.dueDay,
           originalCents: d.installmentCents, currency: d.currency, isDemo: d.isDemo,
           explanation: `Cuota ${k + 1} de ${d.remainingInstallments} pendientes`,
         },
@@ -289,6 +294,12 @@ export function projectLiquidity(
         },
         ov?.actual ? 'real' : 'estimated', expenseFx(v),
       ));
+    }
+
+    // Lo marcado como pagado/cobrado en "Este mes" es real: ya está reflejado en los saldos.
+    const paid = new Set(data.paidItems?.[p] ?? []);
+    for (let i = 0; i < lines.length; i++) {
+      if (paid.has(lineKey(lines[i]))) lines[i] = { ...lines[i], paid: true, status: { ARS: 'real', USD: 'real' } };
     }
 
     const totals = {} as Record<Currency, MonthTotals>;
@@ -358,16 +369,11 @@ export function firstDataPeriod(data: AppData): Period | null {
   return periods.length ? periods.reduce((a, b) => (comparePeriods(a, b) <= 0 ? a : b)) : null;
 }
 
-/**
- * Rango por defecto: desde el primer mes con datos (si es anterior a hoy; si no,
- * desde hoy) hasta 11 meses después del mes en curso. Limitado a MAX_RANGE_MONTHS.
- */
-export function defaultRange(data: AppData, todayPeriod: Period): PeriodRangeSel {
-  const first = firstDataPeriod(data);
-  const to = addMonths(todayPeriod, HORIZON_MONTHS - 1);
-  let from = first && comparePeriods(first, todayPeriod) < 0 ? first : todayPeriod;
-  if (diffMonths(from, to) + 1 > MAX_RANGE_MONTHS) from = addMonths(to, -(MAX_RANGE_MONTHS - 1));
-  return { from, to };
+/** Rango por defecto: los 12 meses que empiezan el mes que viene. */
+export function defaultRange(_data: AppData, todayPeriod: Period): PeriodRangeSel {
+  // La proyección arranca el mes que viene (el mes en curso se ve en "Este mes").
+  const from = addMonths(todayPeriod, 1);
+  return { from, to: addMonths(from, HORIZON_MONTHS - 1) };
 }
 
 /** Ajusta un rango elegido: desde ≤ hasta y como máximo MAX_RANGE_MONTHS meses. */

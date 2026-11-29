@@ -126,15 +126,20 @@ En el ingreso, con la regla **"Convenio / sindicato"**, se elige el convenio de 
 - **Revisión mensual:** una tarea programada corre a fin de cada mes. Busca acuerdos nuevos en las fuentes, actualiza `src/data/convenios.ts` en una rama, corre las pruebas y avisa. Los cambios se publican cuando el dueño los aprueba.
 - **Publicar:** `npm run deploy:web`. Compila la versión web y la sube a Vercel; requiere `EXPO_PUBLIC_SUPABASE_*` y un token de Vercel (en la nube, lo agrega el proxy del entorno).
 
+## Inicio y "Este mes"
+
+- **Hasta tu próximo cobro:** "Te quedan $ X" = saldo de hoy − gastos de este mes que todavía no marcaste como pagados − los del mes siguiente que vencen antes del cobro (si el cobro es el mes que viene y tienen día cargado). Sin saldos cargados, muestra solo lo que falta pagar.
+- **Próximos pagos:** los 5 pagos pendientes más grandes de este mes y el siguiente, ordenados por fecha. Los que ya vencieron y no están marcados se muestran como "Venció el N".
+- **Aviso** si algún mes proyectado queda con resultado o saldo negativo.
+- **Este mes:** pantalla para marcar gastos como pagados e ingresos como cobrados (`paidItems`). Lo marcado se toma como *real*: se supone que ya está reflejado en el saldo de hoy, así que no se vuelve a descontar.
+- **Liquidez proyectada:** por defecto la del próximo mes (ingresos, gastos, resultado y saldo al cierre), o el total del período elegido.
+- Cuotas de tarjeta y préstamos tienen un **día de vencimiento** opcional. Al importar el resumen de la tarjeta se completa con el vencimiento leído del PDF.
+
 ## Período que se muestra
 
-- Inicio y Proyección muestran el mismo rango de meses, con un selector **Desde / Hasta**.
-- Por defecto, el rango va **desde el primer mes con datos cargados** hasta 11 meses después del mes en curso. Si hoy es noviembre y hay datos desde enero, arranca en enero. Si no hay datos anteriores, arranca en el mes en curso.
-- El primer mes con datos es el más temprano entre: el inicio de cada ingreso y gasto fijo, la primera cuota de cada compra (contando las ya pagadas), el próximo vencimiento de las deudas y el inicio de los gastos variables.
-- Se puede elegir otro rango (hasta 36 meses) y volver al automático con "Restablecer". El rango elegido no se guarda: al volver a abrir la app vuelve al automático.
-- **Meses pasados:** muestran ingresos, gastos y resultado, pero **no saldo acumulado**, porque los saldos cargados son los de hoy. Las cuotas ya pagadas aparecen en sus meses como *reales*. Los montos en USD usan la cotización de hoy, porque no hay historial de cotizaciones.
+- La proyección arranca **el mes que viene** (12 meses por defecto). El mes en curso se maneja en "Este mes". Inicio y Proyección comparten un selector **Desde / Hasta** (hasta 36 meses), que permite ver también meses pasados. El rango elegido no se guarda.
+- **Meses pasados:** muestran ingresos, gastos y resultado, pero **no saldo acumulado**, porque los saldos cargados son los de hoy. Las cuotas ya pagadas aparecen en sus meses como *reales*. Los montos en USD usan la cotización de hoy.
 - El saldo acumulado se calcula siempre desde el mes en curso, aunque el rango elegido empiece más adelante.
-- "Este mes" y las alertas de meses negativos miran solo del mes en curso en adelante.
 
 ## Reglas de cálculo implementadas
 

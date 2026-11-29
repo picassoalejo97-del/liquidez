@@ -104,6 +104,8 @@ export interface CardInstallment {
   /** Cotización y medida con que se pasa a pesos (solo gastos en USD). */
   fx?: FxChoice;
   card?: string;
+  /** Día de vencimiento del resumen de la tarjeta, si se conoce. */
+  dueDay?: number;
   isDemo?: boolean;
 }
 
@@ -114,10 +116,12 @@ export interface Debt {
   currency: Currency;
   remainingInstallments: number;
   nextPeriod: Period;
-  /** Mes estimado de finalización, si se conoce (la última cuota no se proyecta después). */
   /** Cotización y medida con que se pasa a pesos (solo gastos en USD). */
   fx?: FxChoice;
+  /** Mes estimado de finalización, si se conoce (la última cuota no se proyecta después). */
   endPeriod?: Period;
+  /** Día de vencimiento de la cuota, si se conoce. */
+  dueDay?: number;
   isDemo?: boolean;
 }
 
@@ -249,6 +253,11 @@ export interface AppData {
   fxQuotes: FxQuote[];
   agreements: SalaryAgreement[];
   settings: Settings;
+  /**
+   * Conceptos marcados como pagados/cobrados en un mes ("Este mes"): mes → claves
+   * `${itemType}:${itemId}`. Se toman como reales (ya reflejados en los saldos).
+   */
+  paidItems?: Record<Period, string[]>;
 }
 
 export type ItemType = 'income' | 'fixed' | 'installment' | 'debt' | 'variable';
@@ -269,6 +278,10 @@ export interface ProjectionLine {
   itemType: ItemType;
   name: string;
   direction: 'in' | 'out';
+  /** Día del mes de cobro o vencimiento, si se conoce. */
+  day?: number;
+  /** Marcado como pagado/cobrado en "Este mes". */
+  paid?: boolean;
   /** Importe en la moneda original. */
   originalCents: Cents;
   currency: Currency;

@@ -8,7 +8,7 @@ import type { Currency, Debt, FxChoice } from '../../domain/types';
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { useStore } from '../../state/store';
 import { Banner, Card, Chips, Field, Muted, PeriodPicker, Row, Screen } from '../../ui/components';
-import { Errors, FormActions, hasErrors, isNew, requireCents, requireInt, requireText } from '../../ui/form';
+import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireInt, requireText } from '../../ui/form';
 import { CURRENCY_OPTIONS } from '../../ui/labels';
 import { colors, spacing } from '../../ui/theme';
 
@@ -24,6 +24,7 @@ export default function DebtForm() {
   const [remaining, setRemaining] = useState(existing ? String(existing.remainingInstallments) : '');
   const [next, setNext] = useState(existing?.nextPeriod ?? startPeriod);
   const [end, setEnd] = useState(existing?.endPeriod);
+  const [dueDay, setDueDay] = useState(existing?.dueDay ? String(existing.dueDay) : '');
   const [errors, setErrors] = useState<Errors>({});
 
   if (!isNew(id) && !existing) return <Screen><Banner tone="warning">Esta deuda ya no existe.</Banner></Screen>;
@@ -40,6 +41,7 @@ export default function DebtForm() {
       remainingInstallments: requireInt(remaining, e, 'remaining', 1, 600),
       nextPeriod: next,
       endPeriod: end,
+      dueDay: optionalInt(dueDay, e, 'dueDay', 1, 31),
       isDemo: existing?.isDemo,
     };
     if (end && end < next) e.end = 'La finalización no puede ser anterior al próximo vencimiento.';
@@ -63,6 +65,7 @@ export default function DebtForm() {
           hint="El importe que te informa el banco. No se calculan intereses ni amortizaciones." />
         <Field label="Cuotas pendientes" value={remaining} onChangeText={setRemaining} keyboardType="number-pad" error={errors.remaining} />
         <PeriodPicker label="Próximo vencimiento" value={next} onChange={setNext} />
+        <Field label="Día de vencimiento (opcional)" value={dueDay} onChangeText={setDueDay} keyboardType="number-pad" placeholder="Ej: 15" error={errors.dueDay} />
         {Number.isInteger(n) && n > 0 ? <Muted>Según las cuotas pendientes, termina en {formatPeriodLong(addMonths(next, n - 1))}.</Muted> : null}
         <Row style={{ marginVertical: spacing.sm }}>
           <Text style={{ color: colors.text }}>Conozco la fecha de finalización</Text>

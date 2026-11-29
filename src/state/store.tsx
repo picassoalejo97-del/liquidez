@@ -6,7 +6,7 @@ import { applyInflationRef } from '../domain/inflation';
 import { deleteMyAccount, deleteRemote, fetchRemote, pushRemote } from '../cloud/remote';
 import { decideInitial, shouldAdoptRemote, type LocalCache } from '../cloud/sync';
 import { demoData, emptyData, hasDemoData, removeDemoData } from '../domain/factory';
-import { currentPeriod } from '../domain/period';
+import { addMonths, currentPeriod } from '../domain/period';
 import { applyMarketQuotes } from '../domain/quotes';
 import { defaultRange, normalizeRange, projectRange, type PeriodRangeSel } from '../domain/projection';
 import type { AppData, FxQuote, Period, Projection, Settings } from '../domain/types';
@@ -31,6 +31,10 @@ interface StoreValue {
   startPeriod: Period;
   /** Proyección del rango elegido (viewRange). */
   projection: Projection;
+  /** Mes en curso y el siguiente (para "Este mes" y el próximo cobro). */
+  near: Projection;
+  /** Marca o desmarca un concepto como pagado/cobrado en un mes. */
+  togglePaid(period: Period, key: string): void;
   /** Meses que se muestran en Inicio y Proyección. */
   viewRange: PeriodRangeSel;
   /** true si el rango es el automático (desde el primer mes con datos). */
@@ -284,6 +288,12 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     setViewRange: (r) => setCustomRange(normalizeRange(r)),
     resetViewRange: () => setCustomRange(null),
     projection: projectRange(data, customRange ?? defaultRange(data, startPeriod), startPeriod, new Date().getDate()),
+    near: projectRange(data, { from: startPeriod, to: addMonths(startPeriod, 1) }, startPeriod, new Date().getDate()),
+    togglePaid: (period, key) => commit((d) => {
+      const cur = d.paidItems?.[period] ?? [];
+      const next = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key];
+      return { ...d, paidItems: { ...(d.paidItems ?? {}), [period]: next } };
+    }),
     hasDemo: hasDemoData(data),
     upsert: (collection, item) =>
       commit((d) => {

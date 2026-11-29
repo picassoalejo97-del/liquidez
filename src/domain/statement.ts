@@ -234,7 +234,7 @@ export function markDuplicates(items: StatementItem[], existing: CardInstallment
  * Devuelve null si con eso no queda ninguna cuota por pagar.
  */
 export function toInstallment(
-  it: StatementItem, duePeriod: Period, card: string | undefined, id: string, alreadyPaid = false,
+  it: StatementItem, duePeriod: Period, card: string | undefined, id: string, alreadyPaid = false, dueDay?: number,
 ): CardInstallment | null {
   const paid = alreadyPaid ? it.installment : it.installment - 1;
   if (paid >= it.total) return null;
@@ -247,6 +247,7 @@ export function toInstallment(
     paidInstallments: paid,
     nextPeriod: alreadyPaid ? addMonths(duePeriod, 1) : duePeriod,
     card: card?.trim() || undefined,
+    dueDay,
   };
 }
 
