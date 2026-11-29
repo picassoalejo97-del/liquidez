@@ -84,7 +84,8 @@ export default function AgreementForm() {
         {increases.map((inc, k) => (
           <View key={inc.id}>
             {k > 0 ? <Divider /> : null}
-            <PeriodPicker label="Aplica desde" value={inc.period} onChange={(p) => update(k, { period: p })} />
+            <PeriodPicker label="Aplica desde el sueldo de" value={inc.period} onChange={(p) => update(k, { period: p })}
+              hint="Mes trabajado, como lo informa la paritaria. Si cobrás a mes vencido, lo vas a ver en el cobro del mes siguiente." />
             <Field label="Aumento (%)" value={inc.percent} onChangeText={(v) => update(k, { percent: v })} keyboardType="decimal-pad" error={errors[`inc${k}`]} />
             <Chips value={inc.status} onChange={(v) => update(k, { status: v })}
               options={[{ value: 'published', label: 'Publicado / confirmado' }, { value: 'estimated', label: 'Estimado' }]} />

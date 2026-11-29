@@ -4,7 +4,7 @@
  */
 import { agreementFactor, FX_CASA_LABEL, fxRateFor, inflationFactor, percentFactor, type FactorResult } from './assumptions';
 import { effectiveInflationPct } from './inflation';
-import { bonusesFor, resolveAgreement } from './agreements';
+import { bonusesFor, resolveAgreement, toPaymentSchedule } from './agreements';
 import { applyFactor, convert, formatMoney, sum } from './money';
 import { addMonths, comparePeriods, diffMonths, formatPeriodShort, periodRange } from './period';
 import type {
@@ -104,7 +104,8 @@ function incomeValue(data: AppData, income: Income, p: Period, warnings: Set<str
   if (u.type === 'agreement') {
     const raw = data.agreements.find((a) => a.id === u.agreementId);
     if (raw) {
-      const ag = resolveAgreement(raw);
+      // Los convenios se informan por mes trabajado; se cobran (por defecto) al mes siguiente.
+      const ag = toPaymentSchedule(resolveAgreement(raw), income.salaryLag ?? 1);
       f = agreementFactor(ag, base.period, p, effectiveInflationPct(data.settings));
       rule = `Aumentos según ${ag.name}`;
       // Bonos / sumas no remunerativas del convenio (en pesos, solo para ingresos en pesos).

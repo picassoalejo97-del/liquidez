@@ -28,6 +28,7 @@ export default function IncomeForm() {
   const [amount, setAmount] = useState(existing ? centsToInput(existing.amountCents) : '');
   const [frequency, setFrequency] = useState<Income['frequency']>(existing?.frequency ?? 'monthly');
   const [payDay, setPayDay] = useState(existing?.payDay ? String(existing.payDay) : '');
+  const [salaryLag, setSalaryLag] = useState<'0' | '1'>(existing?.salaryLag === 0 ? '0' : '1');
   const [start, setStart] = useState(existing?.startPeriod ?? startPeriod);
   const [end, setEnd] = useState(existing?.endPeriod);
   const [fx, setFx] = useState<FxChoice>(existing?.fx ?? data.settings.displayFx);
@@ -66,6 +67,7 @@ export default function IncomeForm() {
       frequency,
       // En los mensuales el día es obligatorio: indica si el cobro de este mes ya pasó.
       payDay: frequency === 'monthly' ? requireInt(payDay, e, 'payDay', 1, 31) : optionalInt(payDay, e, 'payDay', 1, 31),
+      salaryLag: salaryLag === '0' ? 0 : undefined,
       startPeriod: start,
       endPeriod: frequency === 'monthly' ? end : undefined,
       fx: currency === 'USD' ? fx : undefined,
@@ -141,7 +143,18 @@ export default function IncomeForm() {
           />
         ) : null}
         {effectiveRule === 'agreement' ? (
-          <AgreementPicker value={agreementKey} onChange={setAgreementKey} own={data.agreements} error={errors.agreement} startPeriod={start} />
+          <>
+            <AgreementPicker value={agreementKey} onChange={setAgreementKey} own={data.agreements} error={errors.agreement} startPeriod={start} lag={salaryLag === '0' ? 0 : 1} />
+            <Chips
+              label="¿Cuándo cobrás el sueldo de cada mes?"
+              value={salaryLag}
+              onChange={setSalaryLag}
+              options={[{ value: '1', label: 'A mes vencido (mes siguiente)' }, { value: '0', label: 'En el mismo mes' }]}
+              hint={salaryLag === '1'
+                ? 'Lo más común: el sueldo de noviembre se cobra en los primeros días de diciembre. Un aumento "de noviembre" lo ves en lo que cobrás en diciembre.'
+                : 'El aumento de cada mes se aplica en lo que cobrás ese mismo mes.'}
+            />
+          </>
         ) : null}
         {effectiveRule === 'percent' ? (
           <>

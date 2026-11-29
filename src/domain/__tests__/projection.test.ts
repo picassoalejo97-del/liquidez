@@ -25,7 +25,8 @@ function base(overrides: Partial<AppData> = {}): AppData {
 function income(partial: Partial<Income>): Income {
   return {
     id: 'inc', name: 'Sueldo', kind: 'fixed', amountCents: $(1000), currency: 'ARS', frequency: 'monthly',
-    startPeriod: START, update: { type: 'none' }, amountChanges: [], overrides: {}, ...partial,
+    // salaryLag 0: estas pruebas verifican la cuenta de los aumentos, no el mes de cobro (ver convenios.test.ts).
+    startPeriod: START, update: { type: 'none' }, amountChanges: [], overrides: {}, salaryLag: 0, ...partial,
   };
 }
 

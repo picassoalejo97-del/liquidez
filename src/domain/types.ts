@@ -48,6 +48,12 @@ export interface Income {
   currency: Currency;
   frequency: IncomeFrequency;
   payDay?: number;
+  /**
+   * Meses entre el mes trabajado y el cobro: 1 = a mes vencido (el sueldo de noviembre
+   * se cobra en diciembre), 0 = en el mismo mes. Sin definir = 1. Se usa para aplicar los
+   * aumentos y bonos de los convenios, que se informan por mes trabajado.
+   */
+  salaryLag?: 0 | 1;
   /** Mes desde el que rige el importe cargado (y primer cobro si es único). */
   startPeriod: Period;
   endPeriod?: Period;

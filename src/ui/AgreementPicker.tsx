@@ -3,7 +3,7 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { CONVENIOS, findCatalogAgreement, UPDATED_AT } from '../data/convenios';
 import { formatMoney, formatNumber } from '../domain/money';
-import { formatPeriodShort } from '../domain/period';
+import { addMonths, formatPeriodShort } from '../domain/period';
 import type { SalaryAgreement } from '../domain/types';
 import { Button, Chips, Muted } from './components';
 import { colors, spacing } from './theme';
@@ -17,7 +17,8 @@ export function keyForAgreement(ag: SalaryAgreement | undefined): AgreementKey {
 }
 
 /** Lista de convenios: los del catálogo y los que cargó el usuario a mano. */
-export function AgreementPicker({ value, onChange, own, error, startPeriod }: {
+export function AgreementPicker({ value, onChange, own, error, startPeriod, lag = 1 }: {
+  lag?: 0 | 1;
   value: AgreementKey;
   onChange: (k: AgreementKey) => void;
   own: SalaryAgreement[];
@@ -29,8 +30,11 @@ export function AgreementPicker({ value, onChange, own, error, startPeriod }: {
     ...own.filter((a) => !a.catalogId).map((a) => ({ value: `own:${a.id}`, label: `${a.name} (propio)` })),
   ];
   const cat = value.startsWith('cat:') ? findCatalogAgreement(value.slice(4)) : undefined;
-  const upcoming = cat?.increases.filter((i) => i.period >= startPeriod) ?? [];
-  const upcomingBonuses = cat?.bonuses.filter((b) => b.period >= startPeriod) ?? [];
+  // Meses trabajados cuyo cobro cae desde el mes de inicio en adelante.
+  const fromWorked = addMonths(startPeriod, -lag);
+  const upcoming = cat?.increases.filter((i) => i.period >= fromWorked) ?? [];
+  const upcomingBonuses = cat?.bonuses.filter((b) => b.period >= fromWorked) ?? [];
+  const cobro = (p: string) => (lag ? `, se cobra en ${formatPeriodShort(addMonths(p, lag))}` : '');
   return (
     <View>
       <Chips label="Tu convenio" value={value} onChange={onChange} options={options} />
@@ -41,12 +45,12 @@ export function AgreementPicker({ value, onChange, own, error, startPeriod }: {
           <Muted style={{ fontSize: 13 }}>{cat.coverage}</Muted>
           <Muted style={{ fontSize: 13 }}>
             {upcoming.length
-              ? `Aumentos desde ${formatPeriodShort(startPeriod)}: ${upcoming.map((i) => `${formatNumber(i.pct, 2)}% en ${formatPeriodShort(i.period)}${i.status === 'estimated' ? ' (estimado)' : ''}`).join(', ')}.`
+              ? `Aumentos por mes trabajado: ${upcoming.map((i) => `${formatNumber(i.pct, 2)}% sueldo de ${formatPeriodShort(i.period)}${cobro(i.period)}${i.status === 'estimated' ? ' (estimado)' : ''}`).join('; ')}.`
               : cat.inflationIndexedFrom ? 'Sube cada mes según la inflación (se proyecta con la inflación estimada).' : 'Sin aumentos publicados para los próximos meses.'}
           </Muted>
           {upcomingBonuses.length ? (
             <Muted style={{ fontSize: 13 }}>
-              Bonos: {upcomingBonuses.map((b) => `${formatMoney(b.amountCents, 'ARS', { decimals: false })} en ${formatPeriodShort(b.period)}`).join(', ')}.
+              Bonos: {upcomingBonuses.map((b) => `${formatMoney(b.amountCents, 'ARS', { decimals: false })} con el sueldo de ${formatPeriodShort(b.period)}${cobro(b.period)}`).join('; ')}.
             </Muted>
           ) : null}
           <Text style={{ fontSize: 13, color: colors.warning }}>

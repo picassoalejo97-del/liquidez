@@ -3,7 +3,7 @@
  * agregó, y calcula los bonos de cada mes.
  */
 import { findCatalogAgreement } from '../data/convenios';
-import { comparePeriods } from './period';
+import { addMonths, comparePeriods } from './period';
 import type { AgreementBonus, AgreementIncrease, Period, SalaryAgreement } from './types';
 
 /**
@@ -34,4 +34,18 @@ export function resolveAgreement(ag: SalaryAgreement): SalaryAgreement {
 export function bonusesFor(ag: SalaryAgreement, period: Period): AgreementBonus[] {
   if (ag.includeBonuses === false) return [];
   return (ag.bonuses ?? []).filter((b) => b.period === period);
+}
+
+/**
+ * Pasa el convenio de "mes trabajado" (como se informan las paritarias) a "mes de
+ * cobro": con lag 1, el aumento de noviembre se cobra en diciembre.
+ */
+export function toPaymentSchedule(ag: SalaryAgreement, lag: 0 | 1): SalaryAgreement {
+  if (lag === 0) return ag;
+  return {
+    ...ag,
+    increases: ag.increases.map((i) => ({ ...i, period: addMonths(i.period, lag) })),
+    bonuses: (ag.bonuses ?? []).map((b) => ({ ...b, period: addMonths(b.period, lag) })),
+    inflationIndexedFrom: ag.inflationIndexedFrom ? addMonths(ag.inflationIndexedFrom, lag) : undefined,
+  };
 }

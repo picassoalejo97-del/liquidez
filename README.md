@@ -117,6 +117,7 @@ En el ingreso, con la regla **"Convenio / sindicato"**, se elige el convenio de 
 - **Catálogo:** `src/data/convenios.ts`, con 11 convenios: Comercio, UOM rama 17, Bancarios, Sanidad, Camioneros, UOCRA, Gastronómicos, Alimentación, Estatales nacionales (UPCN), Casas particulares y Concesionarias (SMATA).
   - Cada aumento tiene su mes, su porcentaje y su estado: *publicado*, o *estimado* si las fuentes no coinciden o el dato es de una sola fuente.
   - Cada convenio cita sus fuentes. No se carga ningún dato sin fuente.
+- **Mes trabajado y mes de cobro:** las paritarias informan los aumentos por mes trabajado. La app los aplica al mes en que se cobra: por defecto a mes vencido. Por ejemplo, con un 1,6% "de noviembre", $ 100.000 cobrados en noviembre pasan a $ 101.600 en diciembre. Lo mismo vale para los bonos ("con el sueldo de octubre" se cobra en noviembre). Si se cobra en el mismo mes que se trabaja, se elige en el ingreso.
 - **Bonos y sumas no remunerativas:** se suman aparte del sueldo, en su mes. El usuario carga el sueldo **sin** esas sumas. Se pueden desactivar por convenio, por ejemplo si la categoría o la jornada cobra otro monto.
 - **Aumentos no acumulativos** (por ejemplo "1,9% sobre la escala de septiembre"): se guarda el equivalente acumulativo exacto.
 - **Convenios atados a la inflación** (Bancarios): desde `inflationIndexedFrom`, cada mes sube según la inflación; para el futuro se usa la inflación estimada.

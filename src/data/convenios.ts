@@ -7,7 +7,9 @@
  * texto homologado (Boletín Oficial) prevalece ante cualquier diferencia.
  *
  * Convenciones:
- * - `period`: mes de sueldo desde el que rige ('YYYY-MM').
+ * - `period`: mes TRABAJADO (mes de sueldo) desde el que rige ('YYYY-MM'), como lo
+ *   informan las paritarias. La app lo aplica al mes de cobro: con cobro a mes vencido
+ *   (lo habitual), el aumento "de noviembre" se ve en lo que se cobra en diciembre.
  * - `pct`: aumento sobre el básico del mes anterior (acumulativo). Si el acuerdo
  *   fija subas "sobre la base de un mes" (no acumulativas), se guarda el
  *   equivalente acumulativo y se explica en `label`.

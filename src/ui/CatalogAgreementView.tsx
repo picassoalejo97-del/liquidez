@@ -2,7 +2,7 @@ import { router, Stack } from 'expo-router';
 import React, { useState } from 'react';
 import { Linking, Switch, Text, View } from 'react-native';
 import { findCatalogAgreement, UPDATED_AT } from '../data/convenios';
-import { bonusesFor, resolveAgreement } from '../domain/agreements';
+import { bonusesFor, resolveAgreement, toPaymentSchedule } from '../domain/agreements';
 import { agreementFactor } from '../domain/assumptions';
 import { effectiveInflationPct } from '../domain/inflation';
 import { formatMoney, formatNumber, numberToInput } from '../domain/money';
@@ -26,7 +26,10 @@ export function CatalogAgreementView({ agreement }: { agreement: SalaryAgreement
   if (!cat) {
     return <Screen><Banner tone="warning">Este convenio ya no está en el catálogo. Sus aumentos no se aplican.</Banner></Screen>;
   }
-  const resolved = resolveAgreement(agreement);
+  const usedByFirst = data.incomes.find((i) => i.update.type === 'agreement' && i.update.agreementId === agreement.id);
+  const lag: 0 | 1 = usedByFirst?.salaryLag === 0 ? 0 : 1;
+  // Vista previa por mes de cobro (los datos del convenio son por mes trabajado).
+  const resolved = toPaymentSchedule(resolveAgreement(agreement), lag);
   const inflation = effectiveInflationPct(data.settings);
   const usedBy = data.incomes.filter((i) => i.update.type === 'agreement' && i.update.agreementId === agreement.id);
 
@@ -56,6 +59,7 @@ export function CatalogAgreementView({ agreement }: { agreement: SalaryAgreement
 
       <Card>
         <Title>Aumentos</Title>
+        <Muted style={{ marginBottom: spacing.xs, fontSize: 12 }}>Por mes trabajado (como se informan en la paritaria).{lag ? ' Con cobro a mes vencido, cada aumento se ve en el cobro del mes siguiente.' : ''}</Muted>
         {cat.increases.map((i) => (
           <Row key={i.period} style={{ paddingVertical: 4 }}>
             <Text style={{ color: colors.text, width: 70, textTransform: 'capitalize' }}>{formatPeriodShort(i.period)}</Text>
@@ -106,7 +110,7 @@ export function CatalogAgreementView({ agreement }: { agreement: SalaryAgreement
 
       <Card>
         <Title>Vista previa</Title>
-        <Muted style={{ marginBottom: spacing.sm }}>Un sueldo de $ 1.000.000 en {formatPeriodShort(startPeriod)} quedaría así (con bonos):</Muted>
+        <Muted style={{ marginBottom: spacing.sm }}>Cobrando $ 1.000.000 en {formatPeriodShort(startPeriod)}, lo que cobrarías cada mes{lag ? ' (a mes vencido)' : ''}, con bonos:</Muted>
         {periodRange(startPeriod, HORIZON_MONTHS).map((p) => {
           const f = agreementFactor(resolved, startPeriod, p, inflation);
           const bonus = bonusesFor(resolved, p).reduce((s, b) => s + b.amountCents, 0);
