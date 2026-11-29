@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import React from 'react';
 import { Text } from 'react-native';
+import { SignOutButton } from '../../ui/SignOutButton';
 import { colors } from '../../ui/theme';
 
 function TabGlyph({ glyph, color }: { glyph: string; color: unknown }) {
@@ -13,6 +14,8 @@ const icon = (glyph: string) => {
   return TabIcon;
 };
 
+const renderSignOut = () => <SignOutButton />;
+
 export default function TabsLayout() {
   return (
     <Tabs
@@ -21,6 +24,7 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors.muted,
         headerTitleStyle: { color: colors.text },
         sceneStyle: { backgroundColor: colors.bg },
+        headerRight: renderSignOut,
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Inicio', headerTitle: 'Mi liquidez', tabBarIcon: icon('⌂') }} />
