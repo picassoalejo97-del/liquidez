@@ -1,38 +1,72 @@
 /**
- * Persistencia local. Se guarda un único documento JSON versionado en el
- * dispositivo (AsyncStorage). No hay sincronización ni servidor.
+ * Copia local en el dispositivo (AsyncStorage), una por usuario. La fuente de
+ * verdad son los datos en la nube (src/cloud); esta copia permite abrir rápido
+ * y conservar cambios hechos sin conexión hasta poder subirlos.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { LocalCache } from '../cloud/sync';
 import type { AppData } from '../domain/types';
 
-const KEY = 'liquidez:data:v1';
+/** Clave usada antes de existir las cuentas (datos sin usuario). */
+const LEGACY_KEY = 'liquidez:data:v1';
+const cacheKey = (userId: string) => `liquidez:cache:v1:${userId}`;
 
-export type LoadResult = { status: 'empty' } | { status: 'ok'; data: AppData } | { status: 'error'; message: string };
+function isAppData(x: unknown): x is AppData {
+  return !!x && typeof x === 'object' && (x as AppData).schemaVersion === 1 && Array.isArray((x as AppData).incomes);
+}
 
-export async function loadData(): Promise<LoadResult> {
-  let raw: string | null;
+async function safeGet(key: string): Promise<string | null> {
   try {
-    raw = await AsyncStorage.getItem(KEY);
+    return await AsyncStorage.getItem(key);
   } catch {
-    // Almacenamiento no disponible (p. ej. navegador en modo privado): la app funciona sin guardar.
-    return { status: 'empty' };
+    // Almacenamiento no disponible (p. ej. navegador en modo privado): se trabaja solo con la nube.
+    return null;
   }
+}
+
+export async function loadCache(userId: string): Promise<LocalCache | null> {
+  const raw = await safeGet(cacheKey(userId));
+  if (!raw) return null;
   try {
-    if (!raw) return { status: 'empty' };
-    const parsed = JSON.parse(raw) as AppData;
-    if (parsed?.schemaVersion !== 1 || !Array.isArray(parsed.incomes)) {
-      return { status: 'error', message: 'Los datos guardados tienen un formato desconocido.' };
-    }
-    return { status: 'ok', data: parsed };
-  } catch (e) {
-    return { status: 'error', message: e instanceof Error ? e.message : String(e) };
+    const parsed = JSON.parse(raw) as LocalCache;
+    return isAppData(parsed?.data) ? parsed : null;
+  } catch {
+    return null;
   }
 }
 
-export async function saveData(data: AppData): Promise<void> {
-  await AsyncStorage.setItem(KEY, JSON.stringify(data));
+export async function saveCache(userId: string, cache: LocalCache): Promise<void> {
+  try {
+    await AsyncStorage.setItem(cacheKey(userId), JSON.stringify(cache));
+  } catch {
+    // Sin almacenamiento local: los datos igual se guardan en la nube.
+  }
 }
 
-export async function clearData(): Promise<void> {
-  await AsyncStorage.removeItem(KEY);
+export async function clearCache(userId: string): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(cacheKey(userId));
+  } catch {
+    /* nada que limpiar */
+  }
+}
+
+/** Datos cargados antes de existir las cuentas, para subirlos al primer inicio de sesión. */
+export async function loadLegacyData(): Promise<AppData | null> {
+  const raw = await safeGet(LEGACY_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return isAppData(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearLegacyData(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(LEGACY_KEY);
+  } catch {
+    /* nada que limpiar */
+  }
 }

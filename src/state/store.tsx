@@ -1,19 +1,26 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Platform } from 'react-native';
+import { deleteMyAccount, deleteRemote, fetchRemote, pushRemote } from '../cloud/remote';
+import { decideInitial, shouldAdoptRemote, type LocalCache } from '../cloud/sync';
 import { demoData, emptyData, hasDemoData, removeDemoData } from '../domain/factory';
 import { currentPeriod } from '../domain/period';
 import { projectLiquidity } from '../domain/projection';
 import type { AppData, Period, Projection, Settings } from '../domain/types';
-import { clearData, loadData, saveData } from '../storage/repository';
+import { clearCache, clearLegacyData, loadCache, loadLegacyData, saveCache } from '../storage/repository';
 
 export type Collection =
   | 'incomes' | 'fixedExpenses' | 'installments' | 'debts' | 'variableExpenses' | 'balances' | 'fxReferences' | 'agreements';
 
 type ItemOf<K extends Collection> = AppData[K][number];
 
+/** saved: todo en la nube · saving: subiendo · pending: hay cambios sin subir (sin conexión o error). */
+export type SyncStatus = 'saved' | 'saving' | 'pending';
+
 interface StoreValue {
   status: 'loading' | 'ready' | 'error';
   error?: string;
-  saveError?: string;
+  syncStatus: SyncStatus;
+  syncError?: string;
   firstRun: boolean;
   data: AppData;
   startPeriod: Period;
@@ -26,49 +33,164 @@ interface StoreValue {
   loadDemo(): void;
   clearDemo(): void;
   resetAll(): Promise<void>;
+  deleteAccount(): Promise<void>;
+  /** Sube cambios pendientes y borra la copia local. false si quedaron cambios sin subir. */
+  prepareSignOut(force?: boolean): Promise<boolean>;
+  retryLoad(): void;
+  syncNow(): void;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
+const PUSH_DELAY_MS = 800;
+const RETRY_MS = 15_000;
 
-export function StoreProvider({ children }: { children: React.ReactNode }) {
+export function StoreProvider({ userId, children }: { userId: string; children: React.ReactNode }) {
   const [status, setStatus] = useState<StoreValue['status']>('loading');
   const [error, setError] = useState<string>();
-  const [saveError, setSaveError] = useState<string>();
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('saved');
+  const [syncError, setSyncError] = useState<string>();
   const [firstRun, setFirstRun] = useState(false);
   const [data, setData] = useState<AppData>(emptyData);
   const [startPeriod] = useState<Period>(currentPeriod);
-  const loaded = useRef(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
+  // Estado de sincronización que no necesita re-render.
+  const cacheRef = useRef<LocalCache | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pushing = useRef(false);
+  const alive = useRef(true);
+
+  const push = useCallback(async () => {
+    const cache = cacheRef.current;
+    if (!cache || !cache.dirty || pushing.current) return;
+    pushing.current = true;
+    setSyncStatus('saving');
+    const sent = cache.data;
+    try {
+      const syncedAt = await pushRemote(userId, sent);
+      if (!alive.current) return;
+      const current = cacheRef.current!;
+      // Si hubo cambios mientras se subía, siguen pendientes.
+      const stillDirty = current.data !== sent;
+      cacheRef.current = { ...current, syncedAt, dirty: stillDirty };
+      await saveCache(userId, cacheRef.current);
+      setSyncError(undefined);
+      setSyncStatus(stillDirty ? 'pending' : 'saved');
+      if (stillDirty) schedulePush();
+    } catch (e) {
+      if (!alive.current) return;
+      setSyncError(e instanceof Error ? e.message : String(e));
+      setSyncStatus('pending');
+      schedulePush(RETRY_MS);
+    } finally {
+      pushing.current = false;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
+
+  const schedulePush = useCallback((delay = PUSH_DELAY_MS) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => { void push(); }, delay);
+  }, [push]);
+
+  // Carga inicial: copia local + nube.
   useEffect(() => {
-    loadData().then((r) => {
-      if (r.status === 'ok') setData(r.data);
-      else if (r.status === 'empty') setFirstRun(true);
-      else {
-        setError(r.message);
-        setStatus('error');
+    alive.current = true;
+    let cancelled = false;
+    (async () => {
+      setStatus('loading');
+      const cache = await loadCache(userId);
+      let remote;
+      try {
+        remote = await fetchRemote(userId);
+      } catch (e) {
+        if (cancelled) return;
+        if (cache) {
+          // Sin conexión: se trabaja con la copia local y se sube después.
+          cacheRef.current = cache;
+          setData(cache.data);
+          setSyncStatus(cache.dirty ? 'pending' : 'saved');
+          setSyncError(e instanceof Error ? e.message : String(e));
+          setStatus('ready');
+          if (cache.dirty) schedulePush(RETRY_MS);
+        } else {
+          setError(e instanceof Error ? e.message : String(e));
+          setStatus('error');
+        }
         return;
       }
-      loaded.current = true;
+      const legacy = await loadLegacyData();
+      if (cancelled) return;
+      const decision = decideInitial(cache, remote, legacy);
+      if (decision.kind === 'first-run') {
+        cacheRef.current = null;
+        setData(emptyData());
+        setFirstRun(true);
+      } else if (decision.kind === 'use-remote') {
+        cacheRef.current = { data: decision.data, syncedAt: decision.syncedAt, dirty: false, editedAt: new Date().toISOString() };
+        await saveCache(userId, cacheRef.current);
+        setData(decision.data);
+      } else {
+        cacheRef.current = {
+          data: decision.data, syncedAt: cache?.syncedAt ?? null, dirty: true, editedAt: cache?.editedAt ?? new Date().toISOString(),
+        };
+        setData(decision.data);
+        if (!cache && legacy) await clearLegacyData();
+        void push();
+      }
       setStatus('ready');
-    });
-  }, []);
+    })();
+    return () => {
+      cancelled = true;
+      alive.current = false;
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [userId, loadAttempt, push, schedulePush]);
+
+  // Al volver a la app, traer cambios hechos en otro dispositivo (si acá no hay cambios pendientes).
+  useEffect(() => {
+    const refresh = async () => {
+      const cache = cacheRef.current;
+      if (!cache || cache.dirty) {
+        if (cache?.dirty) void push();
+        return;
+      }
+      try {
+        const remote = await fetchRemote(userId);
+        if (remote && cacheRef.current && shouldAdoptRemote(cacheRef.current, remote)) {
+          cacheRef.current = { data: remote.data, syncedAt: remote.updatedAt, dirty: false, editedAt: new Date().toISOString() };
+          await saveCache(userId, cacheRef.current);
+          setData(remote.data);
+        }
+      } catch {
+        /* sin conexión: se reintenta la próxima vez */
+      }
+    };
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const onFocus = () => { if (document.visibilityState === 'visible') void refresh(); };
+      document.addEventListener('visibilitychange', onFocus);
+      return () => document.removeEventListener('visibilitychange', onFocus);
+    }
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void refresh(); });
+    return () => sub.remove();
+  }, [userId, push]);
 
   const commit = useCallback((updater: (d: AppData) => AppData) => {
     setFirstRun(false);
     setData((prev) => {
       const next = updater(prev);
-      if (loaded.current) {
-        saveData(next).then(
-          () => setSaveError(undefined),
-          (e) => setSaveError(e instanceof Error ? e.message : String(e)),
-        );
-      }
+      cacheRef.current = {
+        data: next, syncedAt: cacheRef.current?.syncedAt ?? null, dirty: true, editedAt: new Date().toISOString(),
+      };
+      void saveCache(userId, cacheRef.current);
+      setSyncStatus('pending');
+      schedulePush();
       return next;
     });
-  }, []);
+  }, [userId, schedulePush]);
 
   const value = useMemo<StoreValue>(() => ({
-    status, error, saveError, firstRun, data, startPeriod,
+    status, error, syncStatus, syncError, firstRun, data, startPeriod,
     projection: projectLiquidity(data, startPeriod),
     hasDemo: hasDemoData(data),
     upsert: (collection, item) =>
@@ -90,20 +212,35 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         (merged as unknown as Record<string, unknown[]>)[k] = [...(own[k] as unknown[]), ...(demo[k] as unknown[])];
       }
       // conservar cotizaciones propias configuradas
-      const ownRefs = own.fxReferences.filter((r) => r.currentRate > 0);
-      merged.fxReferences = [...ownRefs, ...demo.fxReferences];
+      merged.fxReferences = [...own.fxReferences.filter((r) => r.currentRate > 0), ...demo.fxReferences];
       return merged;
     }),
     clearDemo: () => commit(removeDemoData),
     resetAll: async () => {
-      await clearData();
-      loaded.current = true;
+      await deleteRemote(userId);
+      await clearCache(userId);
+      cacheRef.current = null;
       setData(emptyData());
       setFirstRun(true);
-      setError(undefined);
-      setStatus('ready');
+      setSyncStatus('saved');
     },
-  }), [status, error, saveError, firstRun, data, startPeriod, commit]);
+    deleteAccount: async () => {
+      await deleteMyAccount();
+      await clearCache(userId);
+      cacheRef.current = null;
+    },
+    prepareSignOut: async (force = false) => {
+      if (cacheRef.current?.dirty) {
+        if (timer.current) clearTimeout(timer.current);
+        await push();
+        if (cacheRef.current?.dirty && !force) return false;
+      }
+      await clearCache(userId);
+      return true;
+    },
+    retryLoad: () => setLoadAttempt((n) => n + 1),
+    syncNow: () => { void push(); },
+  }), [status, error, syncStatus, syncError, firstRun, data, startPeriod, commit, userId, push]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

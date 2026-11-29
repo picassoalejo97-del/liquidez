@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { formatMoney, formatNumber, numberToInput, parseDecimal } from '../../domain/money';
 import { useStore } from '../../state/store';
+import { AccountCard } from '../../ui/AccountCard';
 import { Button, Card, Chips, DemoBadge, Field, ListItem, Money, Muted, Screen, Title } from '../../ui/components';
 import { BALANCE_KIND_LABEL } from '../../ui/labels';
 import { colors, spacing } from '../../ui/theme';
@@ -12,6 +13,7 @@ export default function Supuestos() {
   const [inflation, setInflation] = useState(numberToInput(data.settings.inflationMonthlyPct));
   const [inflErr, setInflErr] = useState<string>();
   const [confirmReset, setConfirmReset] = useState(false);
+  const [resetErr, setResetErr] = useState<string>();
 
   useEffect(() => setInflation(numberToInput(data.settings.inflationMonthlyPct)), [data.settings.inflationMonthlyPct]);
 
@@ -105,16 +107,19 @@ export default function Supuestos() {
           )}
           {confirmReset ? (
             <>
-              <Muted>Se borrarán todos tus datos de este dispositivo. No se puede deshacer.</Muted>
-              <Button variant="danger" title="Sí, borrar todo" onPress={() => { setConfirmReset(false); resetAll(); }} />
+              <Muted>Se borrarán todos los datos cargados en tu cuenta (en todos tus dispositivos). Tu cuenta sigue activa. No se puede deshacer.</Muted>
+              <Button variant="danger" title="Sí, borrar todo" onPress={() => { setConfirmReset(false); resetAll().catch((e) => setResetErr(e instanceof Error ? e.message : String(e))); }} />
               <Button variant="ghost" title="Cancelar" onPress={() => setConfirmReset(false)} />
             </>
           ) : (
             <Button variant="danger" title="Borrar todos mis datos" onPress={() => setConfirmReset(true)} />
           )}
         </View>
-        <Muted style={{ marginTop: spacing.sm, fontSize: 12 }}>Tus datos se guardan solo en este dispositivo. No se conectan bancos ni cuentas.</Muted>
+        {resetErr ? <Muted style={{ color: colors.negative, marginTop: spacing.sm }}>No se pudo borrar: {resetErr}</Muted> : null}
+        <Muted style={{ marginTop: spacing.sm, fontSize: 12 }}>Tus datos se guardan en tu cuenta. No se conectan bancos ni billeteras.</Muted>
       </Card>
+
+      <AccountCard />
     </Screen>
   );
 }

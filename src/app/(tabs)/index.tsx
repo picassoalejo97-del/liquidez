@@ -24,7 +24,7 @@ export default function Dashboard() {
           <Title>Bienvenida/o</Title>
           <Muted>
             Cargá tus ingresos, gastos fijos, cuotas y deudas, y te mostramos cuánto vas a tener disponible en los próximos 12 meses.
-            No hace falta conectar bancos: todo queda guardado solo en este dispositivo.
+            No hace falta conectar bancos: todo queda guardado en tu cuenta.
           </Muted>
           <View style={{ gap: spacing.sm, marginTop: spacing.lg }}>
             <Button title="Empezar con mis datos" onPress={startEmpty} />

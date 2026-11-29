@@ -2,21 +2,28 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { View } from 'react-native';
+import { isCloudConfigured } from '../cloud/supabase';
+import { AuthProvider, useAuth } from '../state/auth';
 import { StoreProvider, useStore } from '../state/store';
-import { Banner, Button, Loading, Muted, Screen, Title, Card } from '../ui/components';
+import { AuthScreen, NewPasswordScreen } from '../ui/auth/AuthScreen';
+import { Banner, Button, Card, Loading, Muted, Screen, Title } from '../ui/components';
 import { colors } from '../ui/theme';
 
-function Gate({ children }: { children: React.ReactNode }) {
-  const { status, error, resetAll } = useStore();
+function DataGate({ children }: { children: React.ReactNode }) {
+  const { status, error, retryLoad } = useStore();
+  const { signOut } = useAuth();
   if (status === 'loading') return <Loading text="Cargando tus datos…" />;
   if (status === 'error') {
     return (
       <Screen>
         <Card>
-          <Title>No pudimos leer tus datos</Title>
-          <Muted>{error}</Muted>
+          <Title>No pudimos cargar tus datos</Title>
+          <Muted>Revisá tu conexión a internet y volvé a intentar.</Muted>
+          <Muted style={{ fontSize: 12, marginTop: 4 }}>Detalle: {error}</Muted>
           <View style={{ height: 12 }} />
-          <Button variant="danger" title="Empezar de nuevo (borra los datos guardados)" onPress={resetAll} />
+          <Button title="Reintentar" onPress={retryLoad} />
+          <View style={{ height: 8 }} />
+          <Button variant="ghost" title="Cerrar sesión" onPress={() => { void signOut(); }} />
         </Card>
       </Screen>
     );
@@ -24,35 +31,75 @@ function Gate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function SaveErrorBanner() {
-  const { saveError } = useStore();
-  if (!saveError) return null;
+function SyncBanner() {
+  const { syncStatus, syncError, syncNow } = useStore();
+  if (syncStatus !== 'pending' || !syncError) return null;
   return (
     <View style={{ padding: 8, backgroundColor: colors.bg }}>
-      <Banner tone="danger">No se pudieron guardar los cambios en el dispositivo: {saveError}</Banner>
+      <Banner tone="warning" action={<Button small variant="secondary" title="Reintentar" onPress={syncNow} />}>
+        Sin conexión con el servidor: tus cambios quedan guardados en este dispositivo y se subirán cuando vuelva la conexión.
+      </Banner>
     </View>
+  );
+}
+
+function AppStack() {
+  return (
+    <Stack screenOptions={{ headerTintColor: colors.primary, headerTitleStyle: { color: colors.text }, contentStyle: { backgroundColor: colors.bg } }}>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Inicio' }} />
+      <Stack.Screen name="ingreso/[id]" options={{ title: 'Ingreso' }} />
+      <Stack.Screen name="gasto/[id]" options={{ title: 'Gasto fijo' }} />
+      <Stack.Screen name="cuota/[id]" options={{ title: 'Compra en cuotas' }} />
+      <Stack.Screen name="deuda/[id]" options={{ title: 'Deuda o préstamo' }} />
+      <Stack.Screen name="variable/[id]" options={{ title: 'Gasto variable' }} />
+      <Stack.Screen name="saldo/[id]" options={{ title: 'Saldo' }} />
+      <Stack.Screen name="cotizacion/[id]" options={{ title: 'Cotización del dólar' }} />
+      <Stack.Screen name="convenio/[id]" options={{ title: 'Convenio / aumentos' }} />
+      <Stack.Screen name="mes/[period]" options={{ title: 'Detalle del mes' }} />
+    </Stack>
+  );
+}
+
+function Root() {
+  const { status, session, recovering } = useAuth();
+  if (status === 'loading') return <Loading text="Abriendo Liquidez…" />;
+  if (recovering) return <NewPasswordScreen />;
+  if (status === 'signed-out' || !session) return <AuthScreen />;
+  return (
+    <StoreProvider key={session.user.id} userId={session.user.id}>
+      <DataGate>
+        <SyncBanner />
+        <AppStack />
+      </DataGate>
+    </StoreProvider>
+  );
+}
+
+function NotConfigured() {
+  return (
+    <Screen>
+      <Card>
+        <Title>Falta configurar el servidor</Title>
+        <Muted>
+          Esta versión de la app se compiló sin los datos de Supabase. Definí EXPO_PUBLIC_SUPABASE_URL y
+          EXPO_PUBLIC_SUPABASE_ANON_KEY (ver .env.example y el README) y volvé a compilar.
+        </Muted>
+      </Card>
+    </Screen>
   );
 }
 
 export default function RootLayout() {
   return (
-    <StoreProvider>
+    <>
       <StatusBar style="dark" />
-      <Gate>
-        <SaveErrorBanner />
-        <Stack screenOptions={{ headerTintColor: colors.primary, headerTitleStyle: { color: colors.text }, contentStyle: { backgroundColor: colors.bg } }}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Inicio' }} />
-          <Stack.Screen name="ingreso/[id]" options={{ title: 'Ingreso' }} />
-          <Stack.Screen name="gasto/[id]" options={{ title: 'Gasto fijo' }} />
-          <Stack.Screen name="cuota/[id]" options={{ title: 'Compra en cuotas' }} />
-          <Stack.Screen name="deuda/[id]" options={{ title: 'Deuda o préstamo' }} />
-          <Stack.Screen name="variable/[id]" options={{ title: 'Gasto variable' }} />
-          <Stack.Screen name="saldo/[id]" options={{ title: 'Saldo' }} />
-          <Stack.Screen name="cotizacion/[id]" options={{ title: 'Cotización del dólar' }} />
-          <Stack.Screen name="convenio/[id]" options={{ title: 'Convenio / aumentos' }} />
-          <Stack.Screen name="mes/[period]" options={{ title: 'Detalle del mes' }} />
-        </Stack>
-      </Gate>
-    </StoreProvider>
+      {isCloudConfigured ? (
+        <AuthProvider>
+          <Root />
+        </AuthProvider>
+      ) : (
+        <NotConfigured />
+      )}
+    </>
   );
 }

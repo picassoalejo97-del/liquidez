@@ -2,15 +2,19 @@
 
 App móvil (iOS y Android) para proyectar la liquidez personal mes a mes durante los próximos 12 meses: ingresos en ARS y USD, gastos fijos, cuotas de tarjeta, deudas, gastos variables estimados y saldos opcionales.
 
-Stack: **Expo SDK 58 + React Native + TypeScript**, navegación con **Expo Router**, persistencia local con **AsyncStorage**, gráficos con **react-native-svg** y pruebas con **Jest** (`jest-expo`).
+Stack: **Expo SDK 58 + React Native + TypeScript**, navegación con **Expo Router**, cuentas de usuario y base de datos con **Supabase** (copia local con **AsyncStorage**), gráficos con **react-native-svg** y pruebas con **Jest** (`jest-expo`).
 
 ## Cómo ejecutarla
 
-Requisitos: Node 20 o superior y npm.
+Requisitos: Node 20 o superior, npm y un proyecto de Supabase (ver "Configurar Supabase" más abajo).
 
 ```bash
 cd liquidez
 npm install
+```
+
+```bash
+cp .env.example .env   # y completá la URL y la clave anon de tu proyecto
 ```
 
 ```bash
@@ -47,6 +51,24 @@ Para generar binarios de tienda se usa EAS (`npx eas-cli@latest build`). Eso no 
    - cambiarlo **desde un mes en adelante**;
    - marcarlo como **"ya ocurrió"** (solo en el mes en curso).
 
+## Cuentas de usuario y sincronización
+
+- Para usar la app hay que crear una cuenta (email y contraseña) o iniciar sesión. Incluye confirmación de email, recuperación de contraseña, cierre de sesión y eliminación de la cuenta.
+- Los datos de cada usuario se guardan en Supabase en la tabla `user_data`: una fila por usuario con todo su documento en JSON. Las reglas de la base (Row Level Security) hacen que cada usuario solo pueda leer y escribir su propia fila.
+- El dispositivo guarda una copia por usuario para abrir rápido y para no perder cambios sin conexión. Los cambios se suben automáticamente a los pocos segundos. Si no hay conexión, aparece un aviso y se reintenta solo.
+- Al volver a la app (cambiar de pestaña o volver al celular) se traen los cambios hechos desde otro dispositivo.
+- **Conflictos:** si se edita en dos dispositivos a la vez sin conexión, gana la modificación más reciente. No hay edición simultánea en tiempo real.
+- Al cerrar sesión se borra la copia local del dispositivo.
+- Si un navegador tenía datos cargados con la versión anterior (sin cuentas), se suben automáticamente a la cuenta en el primer inicio de sesión, siempre que la cuenta esté vacía.
+
+### Configurar Supabase
+
+1. Creá un proyecto gratuito en https://supabase.com.
+2. En **SQL Editor**, ejecutá el contenido de `supabase/migrations/0001_user_data.sql`.
+3. En **Authentication → URL Configuration**, poné como *Site URL* la dirección donde está publicada la app (por ejemplo `https://liquidez-nu.vercel.app`) y agregala también en *Redirect URLs*. Ahí llevan los links de confirmación de email y de recuperación de contraseña.
+4. En **Project Settings → API**, copiá la *Project URL* y la clave *anon / publishable* a tu `.env`, y como variables de entorno del proyecto en Vercel. **Nunca uses la clave `service_role`** en la app.
+5. Opcional: en **Authentication → Providers → Email**, subí la longitud mínima de contraseña a 8 (la app ya lo exige). Configurá un servidor SMTP propio si vas a tener muchos usuarios: el envío de emails incluido en Supabase tiene un límite bajo por hora.
+
 ## Estructura
 
 ```
@@ -59,8 +81,10 @@ src/
     projection.ts      Motor de proyección a 12 meses
     factory.ts         Estado vacío, datos demo y borrado de demo
     __tests__/         Pruebas automatizadas del cálculo
-  storage/repository.ts  Persistencia local (un documento JSON versionado)
-  state/store.tsx        Estado global (React context): carga, guardado y proyección derivada
+  cloud/                 Supabase: cliente, lectura/escritura de datos y reglas de sincronización
+  storage/repository.ts  Copia local por usuario en el dispositivo
+  state/auth.tsx         Sesión: registro, login, recuperación de contraseña, cierre de sesión
+  state/store.tsx        Estado global: carga, sincronización con la nube y proyección derivada
   ui/                    Componentes visuales reutilizables
   app/                   Pantallas (Expo Router)
     (tabs)/              Inicio, Ingresos, Gastos, Proyección, Supuestos
@@ -115,7 +139,7 @@ La interfaz, la persistencia y la lógica de cálculo están separadas. Las pant
 7. **Cotización inicial vacía:**
    - En un arranque sin demo, la cotización empieza en 0 y la app pide configurarla.
    - Mientras tanto, la vista en pesos funciona y las conversiones a USD quedan en 0, con un aviso.
-8. **Los datos se guardan solo en el dispositivo.** No hay cuentas de usuario, servidor, sincronización ni copia de seguridad.
+8. **Los datos se guardan en la cuenta del usuario** (Supabase), con una copia local en el dispositivo. Ver "Cuentas de usuario y sincronización".
 
 ## Fuentes externas: estado actual
 
