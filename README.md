@@ -64,7 +64,7 @@ Para generar binarios de tienda se usa EAS (`npx eas-cli@latest build`). Eso no 
 ### Configurar Supabase
 
 1. Creá un proyecto gratuito en https://supabase.com.
-2. En **SQL Editor**, ejecutá el contenido de `supabase/migrations/0001_user_data.sql`.
+2. En **SQL Editor**, ejecutá en orden el contenido de los archivos de `supabase/migrations/` (`0001_user_data.sql` y `0002_grants.sql`).
 3. En **Authentication → URL Configuration**, poné como *Site URL* la dirección donde está publicada la app (por ejemplo `https://liquidez-nu.vercel.app`) y agregala también en *Redirect URLs*. Ahí llevan los links de confirmación de email y de recuperación de contraseña.
 4. En **Project Settings → API**, copiá la *Project URL* y la clave *anon / publishable* a tu `.env`, y como variables de entorno del proyecto en Vercel. **Nunca uses la clave `service_role`** en la app.
 5. Opcional: en **Authentication → Providers → Email**, subí la longitud mínima de contraseña a 8 (la app ya lo exige). Configurá un servidor SMTP propio si vas a tener muchos usuarios: el envío de emails incluido en Supabase tiene un límite bajo por hora.
