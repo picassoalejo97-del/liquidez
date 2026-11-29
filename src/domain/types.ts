@@ -276,6 +276,8 @@ export interface MonthProjection {
 
 export interface Projection {
   startPeriod: Period;
+  /** Mes en curso (hoy). Los meses anteriores son pasados: no tienen saldo acumulado. */
+  todayPeriod: Period;
   months: MonthProjection[];
   hasInitialBalance: boolean;
   initialBalance: Record<Currency, Cents> | null;

@@ -175,29 +175,32 @@ export function projectLiquidity(
   data: AppData, startPeriod: Period, monthsCount = HORIZON_MONTHS, todayDay?: number,
   /** Solo para simular: suba mensual del dólar (%) desde el mes siguiente al próximo cobro/pago. */
   simulatedFxPct = 0,
+  /** Mes en curso. Por defecto, el primer mes. Si el rango empieza antes, esos meses son pasados. */
+  todayPeriod: Period = startPeriod,
 ): Projection {
   const warnings = new Set<string>();
   const displayChoice = data.settings.displayFx;
-  if (!fxFor(data, displayChoice, startPeriod, startPeriod)) {
+  if (!fxFor(data, displayChoice, todayPeriod, todayPeriod)) {
     warnings.add(`No hay datos de la cotización ${FX_CASA_LABEL[displayChoice.casa]}. Actualizá las cotizaciones o cargala a mano en Supuestos.`);
   }
-  const initialBalance = computeInitialBalance(data, startPeriod);
+  const initialBalance = computeInitialBalance(data, todayPeriod);
+  // El saldo cargado es el de hoy: se acumula desde el mes en curso.
   const running = initialBalance ? { ...initialBalance } : null;
 
   const months: MonthProjection[] = periodRange(startPeriod, monthsCount).map((p, index) => {
-    const displayFx = fxFor(data, displayChoice, p, startPeriod, simulatedFxPct);
+    const displayFx = fxFor(data, displayChoice, p, todayPeriod, simulatedFxPct);
     /** Cotización de un gasto: la elegida en el gasto si es en USD, si no la general. */
     const expenseFx = (item: { currency: Currency; fx?: FxChoice }) =>
-      item.currency === 'USD' && item.fx ? fxFor(data, item.fx, p, startPeriod, simulatedFxPct) : displayFx;
+      item.currency === 'USD' && item.fx ? fxFor(data, item.fx, p, todayPeriod, simulatedFxPct) : displayFx;
     const lines: ProjectionLine[] = [];
     const collected: MonthProjection['collected'] = [];
 
     for (const inc of data.incomes) {
       const occurs = inc.frequency === 'once' ? inc.startPeriod === p : inWindow(p, inc.startPeriod, inc.endPeriod);
       if (!occurs) continue;
-      const anchor = incomeFxAnchor(inc, startPeriod, todayDay);
+      const anchor = incomeFxAnchor(inc, todayPeriod, todayDay);
       // Ya cobrado este mes: no se proyecta (salvo que se haya cargado a mano el importe de este mes).
-      if (p === startPeriod && anchor !== startPeriod && !inc.overrides[p]) {
+      if (p === todayPeriod && anchor !== todayPeriod && !inc.overrides[p]) {
         collected.push({ itemId: inc.id, name: inc.name, payDay: inc.payDay!, currency: inc.currency });
         continue;
       }
@@ -229,7 +232,10 @@ export function projectLiquidity(
     for (const ins of data.installments) {
       const remaining = ins.totalInstallments - ins.paidInstallments;
       const k = diffMonths(ins.nextPeriod, p);
-      if (k < 0 || k >= remaining) continue;
+      // k < 0: cuotas ya pagadas. Se muestran como reales solo en meses pasados; en el mes en
+      // curso, igual que un sueldo ya cobrado, no se cuentan (ya están reflejadas en los saldos).
+      if (k < -ins.paidInstallments || k >= remaining) continue;
+      if (k < 0 && comparePeriods(p, todayPeriod) >= 0) continue;
       const number = ins.paidInstallments + k + 1;
       lines.push(buildLine(
         {
@@ -237,7 +243,7 @@ export function projectLiquidity(
           originalCents: ins.installmentCents, currency: ins.currency, isDemo: ins.isDemo,
           explanation: `Cuota ${number} de ${ins.totalInstallments}${ins.card ? ` · ${ins.card}` : ''}`,
         },
-        'confirmed', expenseFx(ins),
+        k < 0 ? 'real' : 'confirmed', expenseFx(ins),
       ));
     }
 
@@ -282,7 +288,7 @@ export function projectLiquidity(
       const expense = sum(Object.values(expenseByStatus));
       const result = income - expense;
       let balance: Cents | null = null;
-      if (running) {
+      if (running && comparePeriods(p, todayPeriod) >= 0) {
         // Los movimientos "reales" ya están reflejados en el saldo actual cargado:
         // se cuentan en el resultado del mes pero no se vuelven a sumar al saldo.
         const realNet = incomeByStatus.real - expenseByStatus.real;
@@ -297,6 +303,7 @@ export function projectLiquidity(
 
   return {
     startPeriod,
+    todayPeriod,
     months,
     hasInitialBalance: initialBalance !== null,
     initialBalance,
@@ -309,5 +316,69 @@ export function negativeMonths(projection: Projection, currency: Currency): { re
   return {
     result: projection.months.filter((m) => m.totals[currency].result < 0).map((m) => m.period),
     balance: projection.months.filter((m) => (m.totals[currency].balance ?? 0) < 0).map((m) => m.period),
+  };
+}
+
+/** Rango de meses a mostrar (ambos inclusive). */
+export interface PeriodRangeSel {
+  from: Period;
+  to: Period;
+}
+
+export const MAX_RANGE_MONTHS = 36;
+
+/**
+ * Primer mes con datos cargados: el inicio de ingresos y gastos fijos, la primera
+ * cuota de cada compra (contando las ya pagadas), el próximo vencimiento de las
+ * deudas y el inicio de los gastos variables. null si no hay nada cargado.
+ */
+export function firstDataPeriod(data: AppData): Period | null {
+  const periods: Period[] = [
+    ...data.incomes.map((i) => i.startPeriod),
+    ...data.fixedExpenses.map((e) => e.startPeriod),
+    ...data.installments.map((c) => addMonths(c.nextPeriod, -c.paidInstallments)),
+    ...data.debts.map((d) => d.nextPeriod),
+    ...data.variableExpenses.flatMap((v) => (v.startPeriod ? [v.startPeriod] : [])),
+  ];
+  return periods.length ? periods.reduce((a, b) => (comparePeriods(a, b) <= 0 ? a : b)) : null;
+}
+
+/**
+ * Rango por defecto: desde el primer mes con datos (si es anterior a hoy; si no,
+ * desde hoy) hasta 11 meses después del mes en curso. Limitado a MAX_RANGE_MONTHS.
+ */
+export function defaultRange(data: AppData, todayPeriod: Period): PeriodRangeSel {
+  const first = firstDataPeriod(data);
+  const to = addMonths(todayPeriod, HORIZON_MONTHS - 1);
+  let from = first && comparePeriods(first, todayPeriod) < 0 ? first : todayPeriod;
+  if (diffMonths(from, to) + 1 > MAX_RANGE_MONTHS) from = addMonths(to, -(MAX_RANGE_MONTHS - 1));
+  return { from, to };
+}
+
+/** Ajusta un rango elegido: desde ≤ hasta y como máximo MAX_RANGE_MONTHS meses. */
+export function normalizeRange(r: PeriodRangeSel): PeriodRangeSel {
+  let { from, to } = r;
+  if (comparePeriods(from, to) > 0) to = from;
+  if (diffMonths(from, to) + 1 > MAX_RANGE_MONTHS) to = addMonths(from, MAX_RANGE_MONTHS - 1);
+  return { from, to };
+}
+
+/**
+ * Proyección para un rango cualquiera. Siempre se calcula desde el mes más
+ * temprano entre el rango y hoy (para que el saldo acumulado, que parte de los
+ * saldos de hoy, sea correcto aunque el rango empiece más adelante) y después se
+ * recorta a los meses pedidos.
+ */
+export function projectRange(
+  data: AppData, range: PeriodRangeSel, todayPeriod: Period, todayDay?: number, simulatedFxPct = 0,
+): Projection {
+  const { from, to } = normalizeRange(range);
+  const start = comparePeriods(from, todayPeriod) < 0 ? from : todayPeriod;
+  const end = comparePeriods(to, todayPeriod) > 0 ? to : todayPeriod;
+  const full = projectLiquidity(data, start, diffMonths(start, end) + 1, todayDay, simulatedFxPct, todayPeriod);
+  return {
+    ...full,
+    startPeriod: from,
+    months: full.months.filter((m) => comparePeriods(m.period, from) >= 0 && comparePeriods(m.period, to) <= 0),
   };
 }

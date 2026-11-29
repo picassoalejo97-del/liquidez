@@ -26,7 +26,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'Inicio', headerTitle: 'Mi liquidez', tabBarIcon: icon('⌂') }} />
       <Tabs.Screen name="ingresos" options={{ title: 'Ingresos', tabBarIcon: icon('↓') }} />
       <Tabs.Screen name="gastos" options={{ title: 'Gastos', tabBarIcon: icon('↑') }} />
-      <Tabs.Screen name="proyeccion" options={{ title: 'Proyección', headerTitle: 'Proyección a 12 meses', tabBarIcon: icon('▦') }} />
+      <Tabs.Screen name="proyeccion" options={{ title: 'Proyección', headerTitle: 'Proyección', tabBarIcon: icon('▦') }} />
       <Tabs.Screen name="supuestos" options={{ title: 'Supuestos', headerTitle: 'Saldos y supuestos', tabBarIcon: icon('⚙') }} />
     </Tabs>
   );

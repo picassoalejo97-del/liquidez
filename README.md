@@ -94,6 +94,16 @@ src/
 
 La interfaz, la persistencia y la lógica de cálculo están separadas. Las pantallas nunca calculan: leen la `Projection` que devuelve `projectLiquidity(data, mesInicial)`.
 
+## Período que se muestra
+
+- Inicio y Proyección muestran el mismo rango de meses, con un selector **Desde / Hasta**.
+- Por defecto, el rango va **desde el primer mes con datos cargados** hasta 11 meses después del mes en curso. Si hoy es noviembre y hay datos desde enero, arranca en enero. Si no hay datos anteriores, arranca en el mes en curso.
+- El primer mes con datos es el más temprano entre: el inicio de cada ingreso y gasto fijo, la primera cuota de cada compra (contando las ya pagadas), el próximo vencimiento de las deudas y el inicio de los gastos variables.
+- Se puede elegir otro rango (hasta 36 meses) y volver al automático con "Restablecer". El rango elegido no se guarda: al volver a abrir la app vuelve al automático.
+- **Meses pasados:** muestran ingresos, gastos y resultado, pero **no saldo acumulado**, porque los saldos cargados son los de hoy. Las cuotas ya pagadas aparecen en sus meses como *reales*. Los montos en USD usan la cotización de hoy, porque no hay historial de cotizaciones.
+- El saldo acumulado se calcula siempre desde el mes en curso, aunque el rango elegido empiece más adelante.
+- "Este mes" y las alertas de meses negativos miran solo del mes en curso en adelante.
+
 ## Reglas de cálculo implementadas
 
 - **Resultado mensual** = ingresos del mes − egresos del mes. Los egresos son gastos fijos, cuotas de tarjeta, cuotas de deudas y gastos variables.

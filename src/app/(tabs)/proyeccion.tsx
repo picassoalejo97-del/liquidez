@@ -4,18 +4,19 @@ import { Pressable, Text, View } from 'react-native';
 import { formatNumber, formatPlain, parseDecimal } from '../../domain/money';
 import { formatPeriodShort } from '../../domain/period';
 import { fxChoiceLabel } from '../../domain/assumptions';
-import { fxFor, HORIZON_MONTHS, projectLiquidity } from '../../domain/projection';
+import { fxFor, projectRange } from '../../domain/projection';
 import { useStore } from '../../state/store';
 import { CurrencyToggle } from '../../ui/CurrencyToggle';
+import { RangePicker } from '../../ui/RangePicker';
 import { Banner, Button, Card, Field, Muted, Screen, StatusBadge, Title } from '../../ui/components';
 import { colors, spacing, statusStyle } from '../../ui/theme';
 
 const FX_SOURCE = { current: 'hoy', manual: 'manual', projected: 'valor de hoy' } as const;
 
 export default function Proyeccion() {
-  const { data, projection: real, startPeriod } = useStore();
+  const { data, projection: real, startPeriod, viewRange } = useStore();
   const cur = data.settings.displayCurrency;
-  const today = fxFor(data, data.settings.displayFx, real.startPeriod, real.startPeriod);
+  const today = fxFor(data, data.settings.displayFx, real.todayPeriod, real.todayPeriod);
 
   // Simulación: solo en esta pantalla, no se guarda ni cambia el resto de la app.
   const [simInput, setSimInput] = useState('');
@@ -23,8 +24,8 @@ export default function Proyeccion() {
   const simValid = simPct !== null && simPct >= -50 && simPct <= 100;
   const simulating = simValid && simPct !== 0;
   const projection = useMemo(
-    () => (simulating ? projectLiquidity(data, startPeriod, HORIZON_MONTHS, new Date().getDate(), simPct!) : real),
-    [simulating, data, startPeriod, simPct, real],
+    () => (simulating ? projectRange(data, viewRange, startPeriod, new Date().getDate(), simPct!) : real),
+    [simulating, data, startPeriod, simPct, real, viewRange],
   );
   const hasUsd = [...data.incomes, ...data.fixedExpenses, ...data.installments, ...data.debts, ...data.variableExpenses]
     .some((x) => x.currency === 'USD');
@@ -32,6 +33,10 @@ export default function Proyeccion() {
   return (
     <Screen>
       <CurrencyToggle />
+      <Card>
+        <Title>Período</Title>
+        <RangePicker />
+      </Card>
       <Card>
         <Title>Simular suba del dólar</Title>
         <Field
@@ -75,7 +80,7 @@ export default function Proyeccion() {
               style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border }, pressed && { backgroundColor: '#F0F3F7' }]}
             >
               <View style={{ flex: 1.1 }}>
-                <Text style={{ fontWeight: '600', textTransform: 'capitalize', color: colors.text }}>{formatPeriodShort(m.period)}</Text>
+                <Text style={{ fontWeight: '600', textTransform: 'capitalize', color: m.period < projection.todayPeriod ? colors.muted : colors.text }}>{formatPeriodShort(m.period)}{m.period === projection.todayPeriod ? <Text style={{ textTransform: 'none', color: colors.primary }}> · hoy</Text> : null}</Text>
                 {m.displayFx ? <Text style={{ fontSize: 10, color: colors.muted }}>${formatNumber(m.displayFx.rate)}/US$ {simulating && m.displayFx.source === 'projected' ? 'simulada' : FX_SOURCE[m.displayFx.source]}</Text> : null}
               </View>
               <Text style={[cell, { color: colors.income }]}>{formatPlain(t.income)}</Text>

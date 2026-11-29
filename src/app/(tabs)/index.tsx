@@ -3,11 +3,12 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { formatNumber } from '../../domain/money';
 import { formatPeriodLong, formatPeriodShort } from '../../domain/period';
-import { negativeMonths } from '../../domain/projection';
+import { negativeMonths, projectRange } from '../../domain/projection';
 import { useStore } from '../../state/store';
 import { CurrencyToggle } from '../../ui/CurrencyToggle';
 import { Banner, Button, Card, Divider, Money, Muted, Row, Screen, Title } from '../../ui/components';
 import { LiquidityChart } from '../../ui/LiquidityChart';
+import { RangePicker } from '../../ui/RangePicker';
 import { StatusBreakdownView } from '../../ui/StatusBreakdownView';
 import { UsdSalaryCard } from '../../ui/UsdSalaryCard';
 import { colors, spacing } from '../../ui/theme';
@@ -37,9 +38,12 @@ export default function Dashboard() {
     );
   }
 
-  const month = projection.months[0];
+  // El mes en curso (aunque el rango elegido no lo incluya).
+  const month = projection.months.find((m) => m.period === projection.todayPeriod)
+    ?? projectRange(data, { from: projection.todayPeriod, to: projection.todayPeriod }, projection.todayPeriod, new Date().getDate()).months[0];
   const t = month.totals[cur];
-  const neg = negativeMonths(projection, cur);
+  // Las alertas miran solo del mes en curso en adelante.
+  const neg = negativeMonths({ ...projection, months: projection.months.filter((m) => m.period >= projection.todayPeriod) }, cur);
   const isEmpty = data.incomes.length + data.fixedExpenses.length + data.installments.length + data.debts.length + data.variableExpenses.length === 0;
 
   return (
@@ -112,8 +116,9 @@ export default function Dashboard() {
       </Card>
 
       <Card>
-        <Title>Próximos 12 meses</Title>
-        <LiquidityChart months={projection.months} currency={cur} onSelect={(p) => router.push(`/mes/${p}`)} />
+        <Title>Liquidez mes a mes</Title>
+        <RangePicker />
+        <LiquidityChart months={projection.months} currency={cur} todayPeriod={projection.todayPeriod} onSelect={(p) => router.push(`/mes/${p}`)} />
         <Muted style={{ marginTop: 6, fontSize: 12 }}>Tocá un mes del gráfico para ver su detalle.</Muted>
       </Card>
 

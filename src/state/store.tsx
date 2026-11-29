@@ -6,7 +6,7 @@ import { decideInitial, shouldAdoptRemote, type LocalCache } from '../cloud/sync
 import { demoData, emptyData, hasDemoData, removeDemoData } from '../domain/factory';
 import { currentPeriod } from '../domain/period';
 import { applyMarketQuotes } from '../domain/quotes';
-import { projectLiquidity } from '../domain/projection';
+import { defaultRange, normalizeRange, projectRange, type PeriodRangeSel } from '../domain/projection';
 import type { AppData, FxQuote, Period, Projection, Settings } from '../domain/types';
 import { clearCache, clearLegacyData, loadCache, loadLegacyData, saveCache } from '../storage/repository';
 
@@ -25,8 +25,16 @@ interface StoreValue {
   syncError?: string;
   firstRun: boolean;
   data: AppData;
+  /** Mes en curso. */
   startPeriod: Period;
+  /** Proyección del rango elegido (viewRange). */
   projection: Projection;
+  /** Meses que se muestran en Inicio y Proyección. */
+  viewRange: PeriodRangeSel;
+  /** true si el rango es el automático (desde el primer mes con datos). */
+  isDefaultRange: boolean;
+  setViewRange(r: PeriodRangeSel): void;
+  resetViewRange(): void;
   hasDemo: boolean;
   upsert<K extends Collection>(collection: K, item: ItemOf<K>): void;
   remove(collection: Collection, id: string): void;
@@ -65,6 +73,8 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   const [data, setData] = useState<AppData>(emptyData);
   const [startPeriod] = useState<Period>(currentPeriod);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  // Rango elegido a mano (null = automático). Vive en memoria: al volver a abrir, se recalcula.
+  const [customRange, setCustomRange] = useState<PeriodRangeSel | null>(null);
   const [quotesStatus, setQuotesStatus] = useState<StoreValue['quotesStatus']>('idle');
   const [quotesError, setQuotesError] = useState<string>();
   const [quotesCheckedAt, setQuotesCheckedAt] = useState<string>();
@@ -250,7 +260,11 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
 
   const value = useMemo<StoreValue>(() => ({
     status, error, syncStatus, syncError, firstRun, data, startPeriod,
-    projection: projectLiquidity(data, startPeriod, undefined, new Date().getDate()),
+    viewRange: customRange ?? defaultRange(data, startPeriod),
+    isDefaultRange: customRange === null,
+    setViewRange: (r) => setCustomRange(normalizeRange(r)),
+    resetViewRange: () => setCustomRange(null),
+    projection: projectRange(data, customRange ?? defaultRange(data, startPeriod), startPeriod, new Date().getDate()),
     hasDemo: hasDemoData(data),
     upsert: (collection, item) =>
       commit((d) => {
@@ -305,7 +319,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     updateQuote: (quote) => commit((d) => ({ ...d, fxQuotes: d.fxQuotes.map((q) => (q.casa === quote.casa ? quote : q)) })),
     quotesStatus, quotesError, quotesCheckedAt,
     refreshQuotes: () => { void refreshQuotes(true); },
-  }), [status, error, syncStatus, syncError, firstRun, data, startPeriod, commit, userId, push, quotesStatus, quotesError, quotesCheckedAt, refreshQuotes]);
+  }), [status, error, syncStatus, syncError, firstRun, data, startPeriod, commit, userId, push, quotesStatus, quotesError, quotesCheckedAt, refreshQuotes, customRange]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

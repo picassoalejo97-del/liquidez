@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { formatCompact } from '../domain/money';
-import { monthInitial } from '../domain/period';
+import { formatPeriodShort, monthInitial, parsePeriod } from '../domain/period';
 import type { Currency, MonthProjection, Period } from '../domain/types';
 import { colors } from './theme';
 
@@ -13,14 +13,18 @@ const PAD_LEFT = 44;
 
 /**
  * Barras: resultado mensual (verde positivo, rojo negativo). Las barras claras con
- * borde punteado incluyen importes estimados. Línea: saldo acumulado (si existe).
+ * borde punteado incluyen importes estimados. Línea: saldo acumulado, desde el mes
+ * en curso (los meses pasados no tienen saldo). Una línea vertical marca "hoy".
  */
-export function LiquidityChart({ months, currency, onSelect }: { months: MonthProjection[]; currency: Currency; onSelect?: (p: Period) => void }) {
+export function LiquidityChart({ months, currency, onSelect, todayPeriod }: {
+  months: MonthProjection[]; currency: Currency; onSelect?: (p: Period) => void; todayPeriod?: Period;
+}) {
   const [width, setWidth] = useState(0);
   const results = months.map((m) => m.totals[currency].result);
   const balances = months.map((m) => m.totals[currency].balance);
-  const hasBalance = balances.every((b) => b !== null);
-  const values = [...results, ...(hasBalance ? (balances as number[]) : []), 0];
+  const balancePoints = balances.map((b, i) => ({ b, i })).filter((p): p is { b: number; i: number } => p.b !== null);
+  const hasBalance = balancePoints.length > 0;
+  const values = [...results, ...balancePoints.map((p) => p.b), 0];
   const max = Math.max(...values);
   const min = Math.min(...values);
   const range = max - min || 1;
@@ -30,9 +34,16 @@ export function LiquidityChart({ months, currency, onSelect }: { months: MonthPr
   const slot = plotW / Math.max(1, months.length);
   const barW = Math.max(4, slot * 0.6);
   const x = (i: number) => PAD_LEFT + slot * i + slot / 2;
+  // Con muchos meses, etiquetar cada tantos (y siempre enero con el año).
+  const labelStep = Math.max(1, Math.ceil(months.length / 12));
+  const label = (p: Period, i: number) => {
+    if (parsePeriod(p).month === 1 && months.length > 12) return formatPeriodShort(p);
+    return i % labelStep === 0 ? monthInitial(p) : '';
+  };
+  const todayIndex = todayPeriod ? months.findIndex((m) => m.period === todayPeriod) : -1;
 
   return (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} accessibilityLabel="Gráfico de evolución de liquidez a 12 meses">
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} accessibilityLabel="Gráfico de evolución de la liquidez">
       {width > 0 ? (
         <View>
           <Svg width={width} height={HEIGHT}>
@@ -45,6 +56,12 @@ export function LiquidityChart({ months, currency, onSelect }: { months: MonthPr
               </React.Fragment>
             ))}
             <Line x1={PAD_LEFT} x2={width} y1={y(0)} y2={y(0)} stroke={colors.muted} strokeWidth={1} />
+            {todayIndex > 0 ? (
+              <>
+                <Line x1={x(todayIndex) - slot / 2} x2={x(todayIndex) - slot / 2} y1={PAD_TOP - 6} y2={HEIGHT - PAD_BOTTOM} stroke={colors.primary} strokeWidth={1} strokeDasharray="4,3" />
+                <SvgText x={x(todayIndex) - slot / 2 + 3} y={PAD_TOP - 6} fontSize={10} fill={colors.primary}>hoy</SvgText>
+              </>
+            ) : null}
             {months.map((m, i) => {
               const r = results[i];
               const top = y(Math.max(r, 0));
@@ -71,19 +88,19 @@ export function LiquidityChart({ months, currency, onSelect }: { months: MonthPr
             {hasBalance ? (
               <>
                 <Polyline
-                  points={balances.map((b, i) => `${x(i)},${y(b as number)}`).join(' ')}
+                  points={balancePoints.map((p) => `${x(p.i)},${y(p.b)}`).join(' ')}
                   fill="none"
                   stroke={colors.primary}
                   strokeWidth={2}
                 />
-                {balances.map((b, i) => (
-                  <Circle key={i} cx={x(i)} cy={y(b as number)} r={3} fill={(b as number) < 0 ? colors.negative : colors.primary} />
+                {balancePoints.map((p) => (
+                  <Circle key={p.i} cx={x(p.i)} cy={y(p.b)} r={3} fill={p.b < 0 ? colors.negative : colors.primary} />
                 ))}
               </>
             ) : null}
             {months.map((m, i) => (
               <SvgText key={m.period} x={x(i)} y={HEIGHT - 6} fontSize={10} fill={colors.muted} textAnchor="middle">
-                {monthInitial(m.period)}
+                {label(m.period, i)}
               </SvgText>
             ))}
           </Svg>

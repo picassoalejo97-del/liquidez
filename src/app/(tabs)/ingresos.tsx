@@ -11,7 +11,7 @@ import { spacing } from '../../ui/theme';
 
 export default function Ingresos() {
   const { data, projection } = useStore();
-  const m0 = projection.months[0];
+  const m0 = projection.months.find((m) => m.period === projection.todayPeriod);
   return (
     <Screen>
       <Button title="+ Agregar ingreso" onPress={() => router.push('/ingreso/nuevo')} />
@@ -23,7 +23,7 @@ export default function Ingresos() {
           {data.incomes.map((i) => {
             const ag = i.update.type === 'agreement' ? data.agreements.find((a) => a.id === (i.update as { agreementId: string }).agreementId) : undefined;
             const fxName = fxChoiceLabel(i.fx ?? data.settings.displayFx);
-            const line = m0.lines.find((l) => l.itemId === i.id);
+            const line = m0?.lines.find((l) => l.itemId === i.id);
             return (
               <ListItem
                 key={i.id}
