@@ -25,6 +25,10 @@ export function emptyData(): AppData {
     balances: [],
     fxQuotes: emptyQuotes(),
     agreements: [],
+    cards: [],
+    cardCharges: [],
+    cardSubscriptions: [],
+    cardStatements: [],
     settings: { displayCurrency: 'ARS', displayFx: { casa: 'oficial', side: 'sell' }, inflationMonthlyPct: 0 },
   };
 }
@@ -88,43 +92,56 @@ export function demoData(start: Period): AppData {
     installments: [
       {
         id: 'demo-tv', description: 'Televisor (demo)', installmentCents: 8_000_000, currency: 'ARS',
-        totalInstallments: 6, paidInstallments: 2, nextPeriod: start, card: 'Tarjeta A', dueDay: 10, isDemo: true,
+        totalInstallments: 6, paidInstallments: 2, nextPeriod: start, cardId: 'demo-card-visa', isDemo: true,
       },
       {
         id: 'demo-flight', description: 'Pasajes (demo)', installmentCents: 15_000, currency: 'USD',
-        totalInstallments: 3, paidInstallments: 0, nextPeriod: p(1), card: 'Tarjeta B', dueDay: 12, isDemo: true,
+        totalInstallments: 3, paidInstallments: 0, nextPeriod: p(1), cardId: 'demo-card-master', isDemo: true,
       },
     ],
     debts: [
       { id: 'demo-loan', name: 'Préstamo personal (demo)', installmentCents: 18_000_000, currency: 'ARS', remainingInstallments: 9, nextPeriod: start, dueDay: 15, isDemo: true },
     ],
     variableExpenses: [
-      {
-        id: 'demo-var-card', name: 'Consumos variables de tarjeta (demo)', currency: 'ARS', defaultCents: 35_000_000,
-        overrides: { [p(1)]: { amountCents: 60_000_000 } }, isDemo: true,
-      },
       { id: 'demo-var-market', name: 'Supermercado (demo)', currency: 'ARS', defaultCents: 40_000_000, overrides: {}, isDemo: true },
     ],
     balances: [
       { id: 'demo-bal-bank', name: 'Cuenta bancaria (demo)', kind: 'bank', currency: 'ARS', amountCents: 50_000_000, isDemo: true },
       { id: 'demo-bal-usd', name: 'Efectivo en dólares (demo)', kind: 'cash', currency: 'USD', amountCents: 50_000, isDemo: true },
     ],
+    cards: [
+      { id: 'demo-card-visa', name: 'Visa (demo)', closingDay: 24, dueDay: 5, usdPayment: 'pesos', isDemo: true },
+      { id: 'demo-card-master', name: 'Mastercard (demo)', closingDay: 28, dueDay: 10, usdPayment: 'dolares', isDemo: true },
+    ],
+    cardCharges: [
+      { id: 'demo-charge-dinner', cardId: 'demo-card-visa', description: 'Cena (demo)', amountCents: 9_000_000, currency: 'ARS', date: `${start}-10`, isDemo: true },
+    ],
+    cardSubscriptions: [
+      { id: 'demo-sub-stream', cardId: 'demo-card-visa', name: 'Streaming (demo)', amountCents: 1_200_000, currency: 'ARS', frequency: 'monthly', chargeDay: 3, startPeriod: start, isDemo: true },
+      { id: 'demo-sub-cloud', cardId: 'demo-card-master', name: 'Almacenamiento en la nube (demo)', amountCents: 1_000, currency: 'USD', frequency: 'monthly', chargeDay: 15, startPeriod: start, isDemo: true },
+    ],
+    cardStatements: [],
     settings: { displayCurrency: 'ARS', displayFx: { casa: 'oficial', side: 'sell' }, inflationMonthlyPct: 2.5 },
   };
 }
 
-const COLLECTIONS = ['incomes', 'fixedExpenses', 'installments', 'debts', 'variableExpenses', 'balances', 'agreements'] as const;
+const COLLECTIONS = [
+  'incomes', 'fixedExpenses', 'installments', 'debts', 'variableExpenses', 'balances', 'agreements',
+  'cards', 'cardCharges', 'cardSubscriptions',
+] as const;
 
 export function hasDemoData(data: AppData): boolean {
-  return COLLECTIONS.some((k) => (data[k] as { isDemo?: boolean }[]).some((x) => x.isDemo));
+  return COLLECTIONS.some((k) => ((data[k] ?? []) as { isDemo?: boolean }[]).some((x) => x.isDemo));
 }
 
 /** Elimina todo lo marcado como demo, preservando lo que cargó el usuario. */
 export function removeDemoData(data: AppData): AppData {
   const out = { ...data } as AppData;
   for (const k of COLLECTIONS) {
-    (out as unknown as Record<string, unknown[]>)[k] = (data[k] as { isDemo?: boolean }[]).filter((x) => !x.isDemo);
+    (out as unknown as Record<string, unknown[]>)[k] = ((data[k] ?? []) as { isDemo?: boolean }[]).filter((x) => !x.isDemo);
   }
+  const cardIds = new Set((out.cards ?? []).map((c) => c.id));
+  out.cardStatements = (data.cardStatements ?? []).filter((s) => cardIds.has(s.cardId));
   const keepIds = new Set(out.agreements.map((a) => a.id));
   out.incomes = out.incomes.map((i) =>
     i.update.type === 'agreement' && !keepIds.has(i.update.agreementId) ? { ...i, update: { type: 'none' } } : i,

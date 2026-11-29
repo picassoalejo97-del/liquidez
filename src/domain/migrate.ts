@@ -5,7 +5,7 @@
  */
 import { FX_CASAS } from './assumptions';
 import { emptyQuotes } from './factory';
-import type { AppData, FxCasa, FxChoice, FxQuote, Period } from './types';
+import type { AppData, CreditCard, FxCasa, FxChoice, FxQuote, Period } from './types';
 
 interface LegacyFxReference {
   id: string;
@@ -80,5 +80,34 @@ function cleanup(d: AppData): AppData {
   });
   const { fxTrendMonths: _old, ...settings } = d.settings as AppData['settings'] & { fxTrendMonths?: unknown };
   const incomes = d.incomes.map((inc) => ((inc.update as { type: string }).type === 'fx' ? { ...inc, update: { type: 'none' as const } } : inc));
-  return { ...d, fxQuotes, settings, incomes };
+  return migrateCards({ ...d, fxQuotes, settings, incomes });
+}
+
+/**
+ * Antes las cuotas tenían solo un nombre de tarjeta escrito a mano. La primera vez
+ * se crea una tarjeta por cada nombre distinto (con cierre y vencimiento a revisar)
+ * y se le asignan sus cuotas. Las cuotas sin tarjeta quedan como cuotas sueltas.
+ */
+export function migrateCards(d: AppData): AppData {
+  if (d.cards !== undefined) return d;
+  const cards: CreditCard[] = [];
+  const byName = new Map<string, CreditCard>();
+  const installments = d.installments.map((ins) => {
+    const name = ins.card?.trim();
+    if (!name || ins.cardId) return ins;
+    const key = name.toLowerCase();
+    let card = byName.get(key);
+    if (!card) {
+      card = {
+        id: `card-${cards.length + 1}-${key.replace(/[^a-z0-9]/g, '').slice(0, 12) || 'tarjeta'}`,
+        name, closingDay: 25, dueDay: ins.dueDay ?? 5, usdPayment: 'pesos', needsReview: true,
+        isDemo: ins.isDemo,
+      };
+      byName.set(key, card);
+      cards.push(card);
+    }
+    const { card: _label, ...rest } = ins;
+    return { ...rest, cardId: card.id };
+  });
+  return { ...d, installments, cards, cardCharges: d.cardCharges ?? [], cardSubscriptions: d.cardSubscriptions ?? [], cardStatements: d.cardStatements ?? [] };
 }

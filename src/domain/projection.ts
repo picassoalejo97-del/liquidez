@@ -7,6 +7,7 @@ import { effectiveInflationPct } from './inflation';
 import { bonusesFor, resolveAgreement, toPaymentSchedule } from './agreements';
 import { applyFactor, convert, formatMoney, sum } from './money';
 import { addMonths, comparePeriods, diffMonths, formatPeriodShort, periodRange } from './period';
+import { cardBill, cardsOf, cardUsdFx } from './cards';
 import type {
   AmountChange, AppData, Cents, Currency, FixedExpense, FxChoice, FxInfo, FxQuote, Income, MonthOverride,
   MonthProjection, MonthTotals, Period, Projection, ProjectionLine, StatusBreakdown, ValueStatus,
@@ -174,6 +175,16 @@ function buildLine(
   return { ...base, amounts, status, fx };
 }
 
+function describeParts(kinds: string[]): string {
+  const count = (k: string) => kinds.filter((x) => x === k).length;
+  const out: string[] = [];
+  const add = (n: number, one: string, many: string) => { if (n) out.push(`${n} ${n === 1 ? one : many}`); };
+  add(count('installment'), 'cuota', 'cuotas');
+  add(count('subscription'), 'suscripción', 'suscripciones');
+  add(count('charge'), 'consumo', 'consumos');
+  return `Estimado con lo cargado: ${out.join(', ')}`;
+}
+
 function emptyBreakdown(): StatusBreakdown {
   return { real: 0, confirmed: 0, estimated: 0 };
 }
@@ -250,6 +261,7 @@ export function projectLiquidity(
     }
 
     for (const ins of data.installments) {
+      if (ins.cardId) continue; // va dentro del resumen de su tarjeta
       const remaining = ins.totalInstallments - ins.paidInstallments;
       const k = diffMonths(ins.nextPeriod, p);
       // k < 0: cuotas ya pagadas. Se muestran como reales solo en meses pasados; en el mes en
@@ -265,6 +277,34 @@ export function projectLiquidity(
         },
         k < 0 ? 'real' : 'confirmed', expenseFx(ins),
       ));
+    }
+
+    // Tarjetas: un pago por resumen (el importado manda; si no, lo cargado a mano).
+    for (const card of cardsOf(data)) {
+      const bill = cardBill(data, card, p, todayPeriod);
+      const ars = bill.totals.ARS;
+      const usd = bill.totals.USD;
+      if (ars === 0 && usd === 0) continue;
+      const past = comparePeriods(p, todayPeriod) < 0;
+      const native: ValueStatus = past ? 'real' : 'confirmed';
+      const day = bill.statement?.dueDay ?? card.dueDay;
+      const what = bill.statement
+        ? 'Resumen importado'
+        : describeParts(bill.parts.map((x) => x.kind));
+      const base = { itemId: card.id, itemType: 'card' as const, name: card.name, direction: 'out' as const, day, isDemo: card.isDemo };
+      if (card.usdPayment === 'dolares' || usd === 0) {
+        if (ars !== 0) lines.push(buildLine({ ...base, originalCents: ars, currency: 'ARS', explanation: what }, native, displayFx));
+        if (usd !== 0) lines.push(buildLine({ ...base, originalCents: usd, currency: 'USD', explanation: `${what} · parte en dólares` }, native, displayFx));
+      } else {
+        const choice = cardUsdFx(card);
+        const fx = fxFor(data, choice, p, todayPeriod, simulatedFxPct);
+        if (!fx) warnings.add(`No hay datos de la cotización ${FX_CASA_LABEL[choice.casa]} para pasar a pesos los dólares de "${card.name}".`);
+        const total = ars + convert(usd, 'USD', 'ARS', fx?.rate ?? 0);
+        lines.push(buildLine(
+          { ...base, originalCents: total, currency: 'ARS', explanation: `${what} · incluye ${formatMoney(usd, 'USD')} pagados en pesos` },
+          past ? 'real' : worst('confirmed', fxStatus(fx)), displayFx,
+        ));
+      }
     }
 
     for (const d of data.debts) {

@@ -103,10 +103,76 @@ export interface CardInstallment {
   nextPeriod: Period;
   /** Cotización y medida con que se pasa a pesos (solo gastos en USD). */
   fx?: FxChoice;
+  /** Tarjeta a la que pertenece (si no, es una cuota suelta, como antes). */
+  cardId?: string;
+  /** 'statement': nombre y cuota tomados de un resumen importado. */
+  origin?: 'manual' | 'statement';
+  /** Nombre libre de la tarjeta (versiones anteriores, sin cardId). */
   card?: string;
   /** Día de vencimiento del resumen de la tarjeta, si se conoce. */
   dueDay?: number;
   isDemo?: boolean;
+}
+
+/** Tarjeta de crédito: agrupa cuotas, suscripciones y consumos en un pago, y genera un resumen por mes. */
+export interface CreditCard {
+  id: string;
+  name: string;
+  /** Día de cierre del resumen (los consumos hasta ese día entran en el resumen de ese mes). */
+  closingDay: number;
+  /** Día de vencimiento (se paga el mes siguiente al cierre si es anterior al cierre). */
+  dueDay: number;
+  /** Cómo se paga la parte en dólares del resumen: en pesos (a una cotización) o con dólares. */
+  usdPayment: 'pesos' | 'dolares';
+  /** Cotización para pagar en pesos la parte en dólares (por defecto, dólar tarjeta venta). */
+  usdFx?: FxChoice;
+  /** Creada automáticamente desde datos anteriores: conviene revisar cierre y vencimiento. */
+  needsReview?: boolean;
+  isDemo?: boolean;
+}
+
+/** Consumo con tarjeta en un solo pago (una cena, un producto). */
+export interface CardCharge {
+  id: string;
+  cardId: string;
+  description: string;
+  amountCents: Cents;
+  currency: Currency;
+  /** Fecha del consumo, 'YYYY-MM-DD'. */
+  date: string;
+  isDemo?: boolean;
+}
+
+/** Suscripción que se cobra en una tarjeta (Netflix, Spotify, un software en dólares…). */
+export interface CardSubscription {
+  id: string;
+  cardId: string;
+  name: string;
+  amountCents: Cents;
+  currency: Currency;
+  frequency: 'monthly' | 'annual';
+  /** Día del mes en que se cobra. */
+  chargeDay: number;
+  /** Mes del primer cobro (o el actual, si ya venía cobrándose). */
+  startPeriod: Period;
+  endPeriod?: Period;
+  isDemo?: boolean;
+}
+
+/** Resumen importado: su total es la única fuente de verdad del pago de ese mes. */
+export interface CardStatement {
+  id: string;
+  cardId: string;
+  /** Mes de vencimiento (mes en que se paga). */
+  period: Period;
+  dueDay?: number;
+  closingDate?: string;
+  totalArsCents: Cents;
+  totalUsdCents: Cents;
+  importedAt: string;
+  fileName?: string;
+  /** Cuotas de la tarjeta antes de importar, para poder deshacer. */
+  undoInstallments: CardInstallment[];
 }
 
 export interface Debt {
@@ -256,6 +322,11 @@ export interface AppData {
   fxQuotes: FxQuote[];
   agreements: SalaryAgreement[];
   settings: Settings;
+  /** Tarjetas de crédito y lo que se paga con ellas. */
+  cards?: CreditCard[];
+  cardCharges?: CardCharge[];
+  cardSubscriptions?: CardSubscription[];
+  cardStatements?: CardStatement[];
   /**
    * Conceptos marcados como pagados/cobrados en un mes ("Este mes"): mes → claves
    * `${itemType}:${itemId}`. Se toman como reales (ya reflejados en los saldos).
@@ -263,7 +334,7 @@ export interface AppData {
   paidItems?: Record<Period, string[]>;
 }
 
-export type ItemType = 'income' | 'fixed' | 'installment' | 'debt' | 'variable';
+export type ItemType = 'income' | 'fixed' | 'installment' | 'debt' | 'variable' | 'card';
 
 export type FxSource = 'current' | 'manual' | 'projected';
 

@@ -41,6 +41,8 @@ export interface ParsedStatement {
   /** Vencimiento (actual) del resumen, si se encontró. */
   due?: DueDate;
   items: StatementItem[];
+  /** Total a pagar del resumen (saldo actual), si se encontró. */
+  totals?: { ars: Cents; usd: Cents };
 }
 
 const MONTHS: Record<string, number> = {
@@ -177,6 +179,53 @@ export function findBrand(text: string): string | undefined {
   return b === 'MASTER CARD' ? 'Mastercard' : b === 'AMEX' ? 'American Express' : prettyName(b);
 }
 
+const TOTAL_RE = /\b(?:SALDO ACTUAL|TOTAL A PAGAR|SALDO A PAGAR|SALDO TOTAL)\b/i;
+
+/**
+ * Total del resumen: la fila "Saldo actual" / "Total a pagar" con sus importes. Un
+ * importe precedido por U$S es en dólares; si no, el primero es en pesos y el segundo
+ * en dólares (o según las columnas de moneda, si las hay).
+ */
+export function findStatementTotals(rows: TextRow[]): { ars: Cents; usd: Cents } | undefined {
+  let cols: { ars: number; usd: number } | null = null;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    cols = headerColumns(row) ?? cols;
+    const text = rowText(row);
+    const m = TOTAL_RE.exec(text);
+    if (!m) continue;
+    // Importes en la fila (o, si es un encabezado de tabla, en la de abajo).
+    let source = row;
+    let after = text.slice(m.index + m[0].length);
+    if (!new RegExp(AMOUNT_RE.source).test(after) && rows[i + 1]) {
+      source = rows[i + 1];
+      after = rowText(source);
+    }
+    const found = [...after.matchAll(new RegExp(AMOUNT_RE.source, 'g'))];
+    if (found.length === 0) continue;
+    const out = { ars: 0, usd: 0 };
+    let assigned = 0;
+    for (const f of found) {
+      const v = parseAmount(f[0]);
+      if (v === null) continue;
+      const before = after.slice(0, f.index).trimEnd();
+      const pesoSign = f[0].includes('$') || /\$$/.test(before);
+      let usd = /(?:U\$S|USD|U\$D)$/i.test(before);
+      if (!usd && !pesoSign && cols) {
+        const cell = source.cells.find((x) => x.str.includes(f[0].replace(/^-|-$/g, '').replace('$', '').trim()));
+        if (cell) usd = Math.abs(cell.x - cols.usd) < Math.abs(cell.x - cols.ars);
+      } else if (!usd && !pesoSign) {
+        usd = assigned === 1;
+      }
+      if (usd) out.usd = v; else out.ars = v;
+      assigned++;
+      if (assigned === 2) break;
+    }
+    return out;
+  }
+  return undefined;
+}
+
 export function parseStatement(rows: TextRow[]): ParsedStatement {
   const all = rows.map(rowText).join('\n');
   // Columnas de moneda del encabezado más cercano arriba de cada línea.
@@ -205,7 +254,7 @@ export function parseStatement(rows: TextRow[]): ParsedStatement {
     }
     items.push({ description: prettyName(description), installment: inst.n, total: inst.total, amountCents, currency, raw: text });
   }
-  return { brand: findBrand(all), due: findDueInTable(rows) ?? findDueInText(all), items };
+  return { brand: findBrand(all), due: findDueInTable(rows) ?? findDueInText(all), items, totals: findStatementTotals(rows) };
 }
 
 export interface ImportCandidate extends StatementItem {
