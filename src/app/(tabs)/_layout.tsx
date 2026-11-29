@@ -1,0 +1,25 @@
+import { Tabs } from 'expo-router';
+import React from 'react';
+import { Text } from 'react-native';
+import { colors } from '../../ui/theme';
+
+const icon = (glyph: string) => ({ color }: { color: unknown }) => <Text style={{ color: color as string, fontSize: 18 }}>{glyph}</Text>;
+
+export default function TabsLayout() {
+  return (
+    <Tabs
+      screenOptions={{
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.muted,
+        headerTitleStyle: { color: colors.text },
+        sceneStyle: { backgroundColor: colors.bg },
+      }}
+    >
+      <Tabs.Screen name="index" options={{ title: 'Inicio', headerTitle: 'Mi liquidez', tabBarIcon: icon('⌂') }} />
+      <Tabs.Screen name="ingresos" options={{ title: 'Ingresos', tabBarIcon: icon('↓') }} />
+      <Tabs.Screen name="gastos" options={{ title: 'Gastos', tabBarIcon: icon('↑') }} />
+      <Tabs.Screen name="proyeccion" options={{ title: 'Proyección', headerTitle: 'Proyección a 12 meses', tabBarIcon: icon('▦') }} />
+      <Tabs.Screen name="supuestos" options={{ title: 'Supuestos', headerTitle: 'Saldos y supuestos', tabBarIcon: icon('⚙') }} />
+    </Tabs>
+  );
+}

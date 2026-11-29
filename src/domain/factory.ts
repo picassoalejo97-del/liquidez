@@ -1,0 +1,129 @@
+import { addMonths } from './period';
+import type { AppData, Period } from './types';
+
+export const DEFAULT_FX_ID = 'fx-default';
+
+let counter = 0;
+export function newId(prefix: string): string {
+  counter = (counter + 1) % 1_000_000;
+  return `${prefix}-${Date.now().toString(36)}-${counter.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+/** Estado inicial sin datos. La cotización arranca en 0 para obligar a configurarla. */
+export function emptyData(): AppData {
+  return {
+    schemaVersion: 1,
+    incomes: [],
+    fixedExpenses: [],
+    installments: [],
+    debts: [],
+    variableExpenses: [],
+    balances: [],
+    fxReferences: [{ id: DEFAULT_FX_ID, name: 'Dólar de referencia', currentRate: 0, monthlyChangePct: 0, overrides: {} }],
+    agreements: [],
+    settings: { displayCurrency: 'ARS', displayFxReferenceId: DEFAULT_FX_ID, inflationMonthlyPct: 0 },
+  };
+}
+
+/**
+ * Datos de demostración FICTICIOS (no surgen de ninguna planilla real ni de
+ * acuerdos salariales reales). Todo queda marcado con isDemo para poder borrarlo.
+ */
+export function demoData(start: Period): AppData {
+  const p = (n: number) => addMonths(start, n);
+  return {
+    schemaVersion: 1,
+    fxReferences: [
+      { id: 'demo-fx-ref', name: 'Referencia demo', currentRate: 1200, monthlyChangePct: 2, overrides: {}, isDemo: true },
+      { id: 'demo-fx-alt', name: 'Alternativa demo', currentRate: 1250, monthlyChangePct: 2.5, overrides: {}, isDemo: true },
+    ],
+    agreements: [
+      {
+        id: 'demo-agr',
+        name: 'Convenio ejemplo (ficticio)',
+        source: 'Datos inventados para la demostración',
+        increases: [
+          { id: 'demo-inc-1', period: p(1), percent: 3, status: 'published' },
+          { id: 'demo-inc-2', period: p(3), percent: 2.5, status: 'estimated' },
+        ],
+        futureEstimate: { percent: 2, everyMonths: 3 },
+        isDemo: true,
+      },
+    ],
+    incomes: [
+      {
+        id: 'demo-income-salary', name: 'Sueldo (demo)', kind: 'fixed', amountCents: 150_000_000, currency: 'ARS',
+        frequency: 'monthly', payDay: 1, startPeriod: start, update: { type: 'agreement', agreementId: 'demo-agr' },
+        amountChanges: [], overrides: {}, isDemo: true,
+      },
+      {
+        id: 'demo-income-usd', name: 'Trabajo freelance en USD (demo)', kind: 'fixed', amountCents: 80_000, currency: 'USD',
+        frequency: 'monthly', payDay: 5, startPeriod: start, fxReferenceId: 'demo-fx-alt', update: { type: 'none' },
+        amountChanges: [], overrides: {}, isDemo: true,
+      },
+    ],
+    fixedExpenses: [
+      {
+        id: 'demo-rent', name: 'Alquiler (demo)', category: 'Vivienda', amountCents: 60_000_000, currency: 'ARS',
+        frequency: 'monthly', dueDay: 10, startPeriod: start,
+        update: { type: 'percent', percent: 10, everyMonths: 4, firstPeriod: p(2) }, amountChanges: [], overrides: {}, isDemo: true,
+      },
+      {
+        id: 'demo-services', name: 'Luz, gas e internet (demo)', category: 'Servicios', amountCents: 9_000_000, currency: 'ARS',
+        frequency: 'monthly', dueDay: 15, startPeriod: start, update: { type: 'inflation' }, amountChanges: [], overrides: {}, isDemo: true,
+      },
+      {
+        id: 'demo-tax', name: 'Impuesto municipal (demo)', category: 'Impuestos', amountCents: 4_500_000, currency: 'ARS',
+        frequency: 'bimonthly', dueDay: 20, startPeriod: start, update: { type: 'fixed' }, amountChanges: [], overrides: {}, isDemo: true,
+      },
+    ],
+    installments: [
+      {
+        id: 'demo-tv', description: 'Televisor (demo)', installmentCents: 8_000_000, currency: 'ARS',
+        totalInstallments: 6, paidInstallments: 2, nextPeriod: start, card: 'Tarjeta A', isDemo: true,
+      },
+      {
+        id: 'demo-flight', description: 'Pasajes (demo)', installmentCents: 15_000, currency: 'USD',
+        totalInstallments: 3, paidInstallments: 0, nextPeriod: p(1), card: 'Tarjeta B', isDemo: true,
+      },
+    ],
+    debts: [
+      { id: 'demo-loan', name: 'Préstamo personal (demo)', installmentCents: 18_000_000, currency: 'ARS', remainingInstallments: 9, nextPeriod: start, isDemo: true },
+    ],
+    variableExpenses: [
+      {
+        id: 'demo-var-card', name: 'Consumos variables de tarjeta (demo)', currency: 'ARS', defaultCents: 35_000_000,
+        overrides: { [p(1)]: { amountCents: 60_000_000 } }, isDemo: true,
+      },
+      { id: 'demo-var-market', name: 'Supermercado (demo)', currency: 'ARS', defaultCents: 40_000_000, overrides: {}, isDemo: true },
+    ],
+    balances: [
+      { id: 'demo-bal-bank', name: 'Cuenta bancaria (demo)', kind: 'bank', currency: 'ARS', amountCents: 50_000_000, isDemo: true },
+      { id: 'demo-bal-usd', name: 'Efectivo en dólares (demo)', kind: 'cash', currency: 'USD', amountCents: 50_000, isDemo: true },
+    ],
+    settings: { displayCurrency: 'ARS', displayFxReferenceId: 'demo-fx-ref', inflationMonthlyPct: 2.5 },
+  };
+}
+
+const COLLECTIONS = ['incomes', 'fixedExpenses', 'installments', 'debts', 'variableExpenses', 'balances', 'fxReferences', 'agreements'] as const;
+
+export function hasDemoData(data: AppData): boolean {
+  return COLLECTIONS.some((k) => (data[k] as { isDemo?: boolean }[]).some((x) => x.isDemo));
+}
+
+/** Elimina todo lo marcado como demo, preservando lo que cargó el usuario. */
+export function removeDemoData(data: AppData): AppData {
+  const out = { ...data } as AppData;
+  for (const k of COLLECTIONS) {
+    (out as unknown as Record<string, unknown[]>)[k] = (data[k] as { isDemo?: boolean }[]).filter((x) => !x.isDemo);
+  }
+  if (out.fxReferences.length === 0) out.fxReferences = emptyData().fxReferences;
+  const keepIds = new Set(out.agreements.map((a) => a.id));
+  out.incomes = out.incomes.map((i) =>
+    i.update.type === 'agreement' && !keepIds.has(i.update.agreementId) ? { ...i, update: { type: 'none' } } : i,
+  );
+  if (!out.fxReferences.some((r) => r.id === out.settings.displayFxReferenceId)) {
+    out.settings = { ...out.settings, displayFxReferenceId: out.fxReferences[0].id };
+  }
+  return out;
+}

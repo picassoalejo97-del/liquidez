@@ -1,0 +1,73 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import React, { useState } from 'react';
+import { newId } from '../../domain/factory';
+import { centsToInput, formatMoney, parseCents } from '../../domain/money';
+import { addMonths, formatPeriodLong } from '../../domain/period';
+import type { CardInstallment, Currency } from '../../domain/types';
+import { useStore } from '../../state/store';
+import { Banner, Card, Chips, Field, Muted, PeriodPicker, Screen } from '../../ui/components';
+import { Errors, FormActions, hasErrors, isNew, requireCents, requireInt, requireText } from '../../ui/form';
+import { CURRENCY_OPTIONS } from '../../ui/labels';
+
+export default function InstallmentForm() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { data, startPeriod, upsert, remove } = useStore();
+  const existing = isNew(id) ? undefined : data.installments.find((x) => x.id === id);
+
+  const [description, setDescription] = useState(existing?.description ?? '');
+  const [currency, setCurrency] = useState<Currency>(existing?.currency ?? 'ARS');
+  const [amount, setAmount] = useState(existing ? centsToInput(existing.installmentCents) : '');
+  const [total, setTotal] = useState(existing ? String(existing.totalInstallments) : '');
+  const [paid, setPaid] = useState(existing ? String(existing.paidInstallments) : '0');
+  const [next, setNext] = useState(existing?.nextPeriod ?? startPeriod);
+  const [card, setCard] = useState(existing?.card ?? '');
+  const [errors, setErrors] = useState<Errors>({});
+
+  if (!isNew(id) && !existing) return <Screen><Banner tone="warning">Esta compra ya no existe.</Banner></Screen>;
+
+  const totalN = Number(total);
+  const paidN = Number(paid);
+  const remaining = Number.isInteger(totalN) && Number.isInteger(paidN) ? totalN - paidN : NaN;
+  const cents = parseCents(amount);
+
+  const save = () => {
+    const e: Errors = {};
+    const item: CardInstallment = {
+      id: existing?.id ?? newId('ins'),
+      description: requireText(description, e, 'description'),
+      currency,
+      installmentCents: requireCents(amount, e, 'amount'),
+      totalInstallments: requireInt(total, e, 'total', 1, 120),
+      paidInstallments: requireInt(paid, e, 'paid', 0, 120),
+      nextPeriod: next,
+      card: card.trim() || undefined,
+      isDemo: existing?.isDemo,
+    };
+    if (!e.paid && !e.total && item.paidInstallments > item.totalInstallments) e.paid = 'No puede haber más cuotas pagadas que el total.';
+    setErrors(e);
+    if (hasErrors(e)) return;
+    upsert('installments', item);
+    router.back();
+  };
+
+  return (
+    <Screen>
+      <Stack.Screen options={{ title: existing ? 'Editar compra en cuotas' : 'Nueva compra en cuotas' }} />
+      <Card>
+        <Field label="Descripción" value={description} onChangeText={setDescription} placeholder="Ej: Heladera" error={errors.description} />
+        <Chips label="Moneda" value={currency} onChange={setCurrency} options={CURRENCY_OPTIONS} />
+        <Field label={`Importe de cada cuota (${currency})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={errors.amount} />
+        <Field label="Cantidad total de cuotas" value={total} onChangeText={setTotal} keyboardType="number-pad" placeholder="Ej: 12" error={errors.total} />
+        <Field label="Cuotas ya pagadas" value={paid} onChangeText={setPaid} keyboardType="number-pad" error={errors.paid} />
+        <PeriodPicker label="Mes de la próxima cuota" value={next} onChange={setNext} />
+        <Field label="Tarjeta o entidad (opcional)" value={card} onChangeText={setCard} placeholder="Ej: Visa banco X" />
+        {remaining > 0 && cents ? (
+          <Muted>
+            Faltan {remaining} cuota(s): {formatMoney(cents * remaining, currency)} en total. La última se paga en {formatPeriodLong(addMonths(next, remaining - 1))}.
+          </Muted>
+        ) : null}
+      </Card>
+      <FormActions onSave={save} onDelete={existing ? () => remove('installments', existing.id) : undefined} />
+    </Screen>
+  );
+}

@@ -1,0 +1,69 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import React, { useState } from 'react';
+import { Switch, Text } from 'react-native';
+import { newId } from '../../domain/factory';
+import { centsToInput } from '../../domain/money';
+import { addMonths, formatPeriodLong } from '../../domain/period';
+import type { Currency, Debt } from '../../domain/types';
+import { useStore } from '../../state/store';
+import { Banner, Card, Chips, Field, Muted, PeriodPicker, Row, Screen } from '../../ui/components';
+import { Errors, FormActions, hasErrors, isNew, requireCents, requireInt, requireText } from '../../ui/form';
+import { CURRENCY_OPTIONS } from '../../ui/labels';
+import { colors, spacing } from '../../ui/theme';
+
+export default function DebtForm() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { data, startPeriod, upsert, remove } = useStore();
+  const existing = isNew(id) ? undefined : data.debts.find((x) => x.id === id);
+
+  const [name, setName] = useState(existing?.name ?? '');
+  const [currency, setCurrency] = useState<Currency>(existing?.currency ?? 'ARS');
+  const [amount, setAmount] = useState(existing ? centsToInput(existing.installmentCents) : '');
+  const [remaining, setRemaining] = useState(existing ? String(existing.remainingInstallments) : '');
+  const [next, setNext] = useState(existing?.nextPeriod ?? startPeriod);
+  const [end, setEnd] = useState(existing?.endPeriod);
+  const [errors, setErrors] = useState<Errors>({});
+
+  if (!isNew(id) && !existing) return <Screen><Banner tone="warning">Esta deuda ya no existe.</Banner></Screen>;
+  const n = Number(remaining);
+
+  const save = () => {
+    const e: Errors = {};
+    const item: Debt = {
+      id: existing?.id ?? newId('debt'),
+      name: requireText(name, e, 'name'),
+      currency,
+      installmentCents: requireCents(amount, e, 'amount'),
+      remainingInstallments: requireInt(remaining, e, 'remaining', 1, 600),
+      nextPeriod: next,
+      endPeriod: end,
+      isDemo: existing?.isDemo,
+    };
+    if (end && end < next) e.end = 'La finalización no puede ser anterior al próximo vencimiento.';
+    setErrors(e);
+    if (hasErrors(e)) return;
+    upsert('debts', item);
+    router.back();
+  };
+
+  return (
+    <Screen>
+      <Stack.Screen options={{ title: existing ? 'Editar deuda' : 'Nueva deuda o préstamo' }} />
+      <Card>
+        <Field label="Entidad o descripción" value={name} onChangeText={setName} placeholder="Ej: Préstamo personal banco X" error={errors.name} />
+        <Chips label="Moneda" value={currency} onChange={setCurrency} options={CURRENCY_OPTIONS} />
+        <Field label={`Importe de la cuota (${currency})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={errors.amount}
+          hint="El importe que te informa el banco. No se calculan intereses ni amortizaciones." />
+        <Field label="Cuotas pendientes" value={remaining} onChangeText={setRemaining} keyboardType="number-pad" error={errors.remaining} />
+        <PeriodPicker label="Próximo vencimiento" value={next} onChange={setNext} />
+        {Number.isInteger(n) && n > 0 ? <Muted>Según las cuotas pendientes, termina en {formatPeriodLong(addMonths(next, n - 1))}.</Muted> : null}
+        <Row style={{ marginVertical: spacing.sm }}>
+          <Text style={{ color: colors.text }}>Conozco la fecha de finalización</Text>
+          <Switch value={!!end} onValueChange={(v) => setEnd(v ? addMonths(next, Math.max(0, (Number.isInteger(n) ? n : 1) - 1)) : undefined)} />
+        </Row>
+        {end ? <PeriodPicker label="Mes de finalización" value={end} onChange={setEnd} hint={errors.end ?? 'No se proyectan cuotas después de este mes.'} /> : null}
+      </Card>
+      <FormActions onSave={save} onDelete={existing ? () => remove('debts', existing.id) : undefined} />
+    </Screen>
+  );
+}

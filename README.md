@@ -1,0 +1,181 @@
+# Liquidez: asistente financiero personal (MVP)
+
+App móvil (iOS y Android) para proyectar la liquidez personal mes a mes durante los próximos 12 meses: ingresos en ARS y USD, gastos fijos, cuotas de tarjeta, deudas, gastos variables estimados y saldos opcionales.
+
+Stack: **Expo SDK 58 + React Native + TypeScript**, navegación con **Expo Router**, persistencia local con **AsyncStorage**, gráficos con **react-native-svg** y pruebas con **Jest** (`jest-expo`).
+
+## Cómo ejecutarla
+
+Requisitos: Node 20 o superior y npm.
+
+```bash
+cd liquidez
+npm install
+```
+
+```bash
+npm start
+```
+
+- **En el teléfono:** instalá *Expo Go* (iOS o Android) y escaneá el código QR que aparece en la terminal. El teléfono y la computadora tienen que estar en la misma red.
+- **Emuladores:** `npm run android` (Android Studio) o `npm run ios` (Xcode, solo macOS).
+- **Navegador (útil para revisar rápido):** `npm run web`.
+
+Otros comandos:
+
+```bash
+npm test          # pruebas del motor de cálculo
+```
+
+```bash
+npm run typecheck # verificación de tipos
+```
+
+Para generar binarios de tienda se usa EAS (`npx eas-cli@latest build`). Eso no forma parte de este MVP.
+
+## Cómo probarla
+
+1. Al abrirla por primera vez elegí **"Probar con datos de demostración"**. Son datos ficticios, marcados con la etiqueta *Demo*, y se borran con "Borrar demo".
+2. O elegí **"Empezar con mis datos"**:
+   1. En **Supuestos → Cotizaciones del dólar**, cargá la cotización actual y la variación mensual que estimás.
+   2. Cargá tus ingresos, gastos, cuotas y deudas.
+   3. Opcionalmente, cargá tus saldos actuales.
+3. **Inicio** muestra la liquidez actual, el resumen del mes, el gráfico a 12 meses y las alertas de meses negativos. Tocá un mes para ver su detalle.
+4. **Proyección** muestra la tabla de los 12 meses y los supuestos usados. El detalle de cada mes indica qué regla y qué cotización se aplicó a cada concepto.
+5. En cualquier ingreso o gasto fijo ya guardado, la sección **"Importe mes a mes"** permite:
+   - cambiar el importe **solo de un mes**;
+   - cambiarlo **desde un mes en adelante**;
+   - marcarlo como **"ya ocurrió"** (solo en el mes en curso).
+
+## Estructura
+
+```
+src/
+  domain/              Lógica financiera pura (sin React): testeable por separado
+    types.ts           Modelo de datos
+    money.ts           Importes en centavos enteros, formato y parseo es-AR
+    period.ts          Períodos 'YYYY-MM'
+    assumptions.ts     Cotización por mes, factores de convenio, % manual e inflación
+    projection.ts      Motor de proyección a 12 meses
+    factory.ts         Estado vacío, datos demo y borrado de demo
+    __tests__/         Pruebas automatizadas del cálculo
+  storage/repository.ts  Persistencia local (un documento JSON versionado)
+  state/store.tsx        Estado global (React context): carga, guardado y proyección derivada
+  ui/                    Componentes visuales reutilizables
+  app/                   Pantallas (Expo Router)
+    (tabs)/              Inicio, Ingresos, Gastos, Proyección, Supuestos
+    ingreso/ gasto/ cuota/ deuda/ variable/ saldo/ cotizacion/ convenio/   Formularios
+    mes/[period].tsx     Detalle de un mes
+```
+
+La interfaz, la persistencia y la lógica de cálculo están separadas. Las pantallas nunca calculan: leen la `Projection` que devuelve `projectLiquidity(data, mesInicial)`.
+
+## Reglas de cálculo implementadas
+
+- **Resultado mensual** = ingresos del mes − egresos del mes. Los egresos son gastos fijos, cuotas de tarjeta, cuotas de deudas y gastos variables.
+- **Saldo acumulado** = saldo del mes anterior + resultado mensual, partiendo de la suma de los saldos cargados. Si no hay saldos, el saldo es `null` y no se muestra.
+- **Importes:**
+  - Se guardan como enteros en centavos junto con su moneda original, y nunca se modifican al cambiar una cotización.
+  - Cada concepto se redondea a centavos una sola vez por mes, así que los totales son sumas exactas de enteros.
+- **Monedas:**
+  - Cada concepto se expresa en ARS y en USD.
+  - En su propia moneda se usa el importe original. En la otra moneda se convierte con una cotización visible, sin pasos intermedios, para evitar la doble conversión.
+  - Los ingresos en USD se convierten con la cotización elegida en cada ingreso. El resto usa la cotización "para consolidar" elegida en Supuestos.
+- **Cotización de cada mes:**
+  - Si el mes tiene un valor cargado a mano, se usa ese valor.
+  - Si no, se parte del último valor manual anterior (o del valor actual) y se aplica la variación mensual estimada.
+  - Por eso, al cambiar un mes se recalculan solo ese mes y los siguientes.
+- **Estados:**
+  - *Real*: un importe marcado "ya ocurrió".
+  - *Confirmado*: cuotas, deudas, importes fijos, aumentos publicados y conversiones con la cotización actual.
+  - *Estimado*: aumentos estimados, inflación, % manual, cotizaciones futuras, ingresos variables y gastos variables.
+  - El estado se calcula según la moneda de visualización. Por ejemplo, un ingreso de USD 800 es *confirmado* en USD y *estimado* en ARS cuando la cotización futura es estimada.
+- **Aumentos por convenio:**
+  - Se aplican los aumentos cargados con mes posterior al mes "vigente desde" del sueldo y hasta el mes proyectado.
+  - Después del último aumento cargado se puede aplicar una estimación periódica (por ejemplo, 2% cada 3 meses), siempre marcada como estimada.
+- **Cambio "desde este mes":**
+  - Pasa a ser el nuevo importe base y la regla de actualización sigue desde ahí.
+  - Un ajuste de un solo mes no altera la regla.
+- **Cuotas de tarjeta:** se proyectan las `total − pagadas` cuotas desde el mes de la próxima cuota y dejan de contarse cuando terminan.
+- **Deudas:** se proyectan las cuotas pendientes con el importe informado, sin calcular intereses ni amortización. Si se indica un mes de finalización, no se proyectan cuotas después de ese mes.
+
+## Supuestos tomados (decisiones ante definiciones faltantes)
+
+1. **El horizonte empieza en el mes en curso** y abarca 12 meses.
+2. **"Vigente desde"**: el importe de un ingreso o gasto corresponde a ese mes y ya incluye los aumentos vigentes en ese mes.
+3. **Los saldos cargados son de hoy.**
+   - Los movimientos del mes marcados "ya ocurrió" cuentan en el resultado del mes, pero no se vuelven a sumar al saldo. Así se evita la doble contabilización.
+   - Los saldos en USD se valúan con la cotización actual y no se revalúan mes a mes.
+4. **Frecuencias:**
+   - Ingresos: mensual o única vez.
+   - Gastos fijos: mensual, bimestral, trimestral o anual.
+   - No hay frecuencias quincenales ni aguinaldo como concepto especial (se puede cargar como ingreso de única vez).
+5. **"Sigue al dólar"** (ingreso en ARS indexado): el importe en pesos acompaña la variación de la cotización elegida desde el mes de inicio.
+6. **Inflación estimada:** un único % mensual configurable, usado por los gastos con regla "Evolución estimada".
+7. **Cotización inicial vacía:**
+   - En un arranque sin demo, la cotización empieza en 0 y la app pide configurarla.
+   - Mientras tanto, la vista en pesos funciona y las conversiones a USD quedan en 0, con un aviso.
+8. **Los datos se guardan solo en el dispositivo.** No hay cuentas de usuario, servidor, sincronización ni copia de seguridad.
+
+## Fuentes externas: estado actual
+
+**No hay integraciones externas implementadas.**
+
+- **Cotizaciones:** el usuario carga el valor actual, la variación estimada y, si quiere, el valor de meses puntuales. La app no descarga cotizaciones.
+- **Aumentos salariales por convenio o sindicato:** el usuario carga los aumentos publicados (con su fuente, opcional) y los estimados. No hay conexión con sindicatos ni con fuentes oficiales.
+
+La proyección funciona completa sin conexión. Para incorporar fuentes automáticas más adelante, el punto de integración natural es escribir en `fxReferences[].overrides` y `agreements[].increases` con estado *publicado*. El motor no necesita cambios para eso.
+
+## Pruebas
+
+`src/domain/__tests__/projection.test.ts` cubre todos los casos pedidos:
+
+- ingreso y gasto fijo;
+- USD con cotizaciones distintas por mes;
+- aumento de convenio desde un mes;
+- gasto que cambia desde un mes;
+- cuotas que terminan antes de los 12 meses;
+- deuda con cuotas pendientes;
+- variables distintos por mes;
+- con y sin saldo inicial;
+- conversión ARS/USD;
+- mes negativo;
+- modificación manual y recálculo solo de los meses afectados.
+
+También cubre casos adicionales:
+
+- frecuencia bimestral;
+- estimación futura del convenio;
+- inflación;
+- ingreso indexado al dólar;
+- "ya ocurrió" sin doble conteo;
+- borrado de la demo;
+- parseo de importes;
+- ausencia de errores de punto flotante.
+
+Además se verificó el flujo completo en la versión web con un navegador automatizado:
+
+- cargar una cotización, ingresos (ARS y USD), un gasto fijo, una compra en cuotas y un saldo;
+- cambiar un gasto "desde este mes" y fijar la cotización de un mes;
+- alternar entre ARS y USD;
+- recargar la página (persistencia) y eliminar un ingreso.
+
+No se probó en dispositivos físicos. Los bundles de iOS y Android compilan (`expo export`).
+
+## Fuera de alcance (no implementado a propósito)
+
+- Conexión con bancos o billeteras e importación de movimientos o resúmenes.
+- Pagos, transferencias, compraventa de moneda.
+- Inversiones y patrimonio.
+- Chatbot.
+- Objetivos de ahorro.
+- Módulos de viajes o proyectos.
+- Amortización de préstamos.
+
+## Pendientes / próximos pasos sugeridos
+
+- Integración opcional con una fuente de cotizaciones y con publicaciones de convenios (ver la sección "Fuentes externas").
+- Paso de mes automático: hoy, al cambiar de mes, el horizonte se corre solo. Los ajustes marcados "ya ocurrió" de meses pasados quedan guardados pero fuera de la proyección.
+- Exportar o importar los datos (copia de seguridad).
+- Frecuencias adicionales (quincenal, aguinaldo).
+- Pruebas de interfaz automatizadas dentro del repositorio. Las pruebas de navegador se hicieron por fuera del repositorio.

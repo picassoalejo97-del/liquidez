@@ -1,0 +1,117 @@
+/**
+ * Cálculo de supuestos: cotizaciones por mes y factores de actualización
+ * (convenio salarial, porcentaje manual, inflación estimada).
+ */
+import { addMonths, comparePeriods, diffMonths, formatPeriodShort } from './period';
+import { formatNumber } from './money';
+import type { FxInfo, FxReference, Period, PercentRule, SalaryAgreement } from './types';
+
+/** Las cotizaciones se redondean a 2 decimales para que la tasa mostrada sea la aplicada. */
+function roundRate(r: number): number {
+  return Math.round(r * 100 + 1e-9) / 100;
+}
+
+/**
+ * Cotización de un mes. Regla: si hay una cotización manual en ese mes o antes
+ * (dentro del horizonte), se parte de la última y se aplica la variación mensual
+ * estimada; si no, se parte de la cotización actual en el mes inicial.
+ */
+export function fxRateFor(ref: FxReference, period: Period, startPeriod: Period): FxInfo {
+  const g = 1 + ref.monthlyChangePct / 100;
+  let anchorPeriod = startPeriod;
+  let anchorRate = ref.currentRate;
+  let anchoredByOverride = false;
+  for (const [p, rate] of Object.entries(ref.overrides)) {
+    const inHorizon = comparePeriods(p, startPeriod) >= 0 && comparePeriods(p, period) <= 0;
+    if (inHorizon && rate > 0 && comparePeriods(p, anchorPeriod) >= 0) {
+      anchorPeriod = p;
+      anchorRate = rate;
+      anchoredByOverride = true;
+    }
+  }
+  const n = Math.max(0, diffMonths(anchorPeriod, period));
+  const rate = roundRate(anchorRate * Math.pow(g, n));
+  const source = n === 0 ? (anchoredByOverride ? 'manual' : 'current') : 'projected';
+  return { referenceId: ref.id, referenceName: ref.name, rate, source };
+}
+
+export interface FactorResult {
+  factor: number;
+  /** true si el factor incluye algún supuesto (aumento estimado, inflación, etc.). */
+  estimated: boolean;
+  /** Descripción de los aumentos aplicados. */
+  notes: string[];
+}
+
+const IDENTITY: FactorResult = { factor: 1, estimated: false, notes: [] };
+
+/** ¿p está en el intervalo (from, to]? */
+function inRangeExclusiveInclusive(p: Period, from: Period, to: Period): boolean {
+  return comparePeriods(p, from) > 0 && comparePeriods(p, to) <= 0;
+}
+
+function pct(n: number): string {
+  return `${formatNumber(n)}%`;
+}
+
+/**
+ * Factor acumulado por convenio entre basePeriod (importe cargado, ya incluye los
+ * aumentos vigentes en ese mes) y period. Incluye aumentos cargados (publicados o
+ * estimados) y, después del último cargado, el aumento futuro estimado periódico.
+ */
+export function agreementFactor(agreement: SalaryAgreement, basePeriod: Period, period: Period): FactorResult {
+  if (comparePeriods(period, basePeriod) <= 0) return IDENTITY;
+  let factor = 1;
+  let estimated = false;
+  const notes: string[] = [];
+  const sorted = [...agreement.increases].sort((a, b) => comparePeriods(a.period, b.period));
+  for (const inc of sorted) {
+    if (inRangeExclusiveInclusive(inc.period, basePeriod, period)) {
+      factor *= 1 + inc.percent / 100;
+      if (inc.status === 'estimated') estimated = true;
+      notes.push(`${pct(inc.percent)} desde ${formatPeriodShort(inc.period)} (${inc.status === 'published' ? 'publicado' : 'estimado'})`);
+    }
+  }
+  const fe = agreement.futureEstimate;
+  if (fe && fe.percent !== 0 && fe.everyMonths > 0) {
+    const last = sorted.length ? sorted[sorted.length - 1].period : basePeriod;
+    let applied = 0;
+    for (let p = addMonths(last, fe.everyMonths); comparePeriods(p, period) <= 0; p = addMonths(p, fe.everyMonths)) {
+      if (comparePeriods(p, basePeriod) > 0) {
+        factor *= 1 + fe.percent / 100;
+        applied++;
+      }
+    }
+    if (applied > 0) {
+      estimated = true;
+      notes.push(`${applied} aumento(s) estimado(s) de ${pct(fe.percent)} cada ${fe.everyMonths} mes(es)`);
+    }
+  }
+  return { factor, estimated, notes };
+}
+
+/** Aumento porcentual cada N meses desde firstPeriod. Se considera un supuesto. */
+export function percentFactor(rule: PercentRule, basePeriod: Period, period: Period): FactorResult {
+  if (comparePeriods(period, basePeriod) <= 0 || rule.percent === 0 || rule.everyMonths <= 0) return IDENTITY;
+  let count = 0;
+  for (let p = rule.firstPeriod; comparePeriods(p, period) <= 0; p = addMonths(p, rule.everyMonths)) {
+    if (comparePeriods(p, basePeriod) > 0) count++;
+  }
+  if (count === 0) return IDENTITY;
+  return {
+    factor: Math.pow(1 + rule.percent / 100, count),
+    estimated: true,
+    notes: [`${count} aumento(s) de ${pct(rule.percent)} cada ${rule.everyMonths} mes(es)`],
+  };
+}
+
+/** Inflación mensual estimada compuesta desde basePeriod. */
+export function inflationFactor(monthlyPct: number, basePeriod: Period, period: Period): FactorResult {
+  const n = diffMonths(basePeriod, period);
+  if (n <= 0 || monthlyPct === 0) return IDENTITY;
+  return {
+    factor: Math.pow(1 + monthlyPct / 100, n),
+    estimated: true,
+    notes: [`inflación estimada ${pct(monthlyPct)} mensual × ${n} mes(es)`],
+  };
+}

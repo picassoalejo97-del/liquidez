@@ -1,0 +1,249 @@
+/**
+ * Modelo de dominio. Todos los importes se guardan como enteros en centavos
+ * (Cents) junto con su moneda original; nunca se guardan importes convertidos.
+ */
+
+export type Currency = 'ARS' | 'USD';
+/** Período mensual con formato 'YYYY-MM'. */
+export type Period = string;
+/** Importe entero en centavos de la moneda indicada. */
+export type Cents = number;
+
+/** Real: ya ocurrió. Confirmado: compromiso conocido. Estimado: surge de un supuesto. */
+export type ValueStatus = 'real' | 'confirmed' | 'estimated';
+
+/** Reemplazo del importe de un concepto en un único mes. */
+export interface MonthOverride {
+  amountCents: Cents;
+  /** El movimiento ya ocurrió (solo tiene sentido para el mes en curso). */
+  actual?: boolean;
+}
+
+/** Cambio del importe base desde un mes en adelante. La regla de actualización se reinicia desde ahí. */
+export interface AmountChange {
+  from: Period;
+  amountCents: Cents;
+}
+
+/** Aumento porcentual cada N meses, comenzando en firstPeriod. */
+export interface PercentRule {
+  type: 'percent';
+  percent: number;
+  everyMonths: number;
+  firstPeriod: Period;
+}
+
+export type IncomeUpdateRule =
+  | { type: 'none' }
+  /** Importe en ARS que sigue la evolución de la cotización de referencia del ingreso. */
+  | { type: 'fx' }
+  | { type: 'agreement'; agreementId: string }
+  | PercentRule;
+
+export type IncomeFrequency = 'monthly' | 'once';
+
+export interface Income {
+  id: string;
+  name: string;
+  kind: 'fixed' | 'variable';
+  amountCents: Cents;
+  currency: Currency;
+  frequency: IncomeFrequency;
+  payDay?: number;
+  /** Mes desde el que rige el importe cargado (y primer cobro si es único). */
+  startPeriod: Period;
+  endPeriod?: Period;
+  /** Cotización usada para convertir a ARS (USD) o para indexar (regla 'fx'). */
+  fxReferenceId?: string;
+  update: IncomeUpdateRule;
+  amountChanges: AmountChange[];
+  overrides: Record<Period, MonthOverride>;
+  isDemo?: boolean;
+}
+
+export type ExpenseUpdateRule =
+  | { type: 'fixed' }
+  | PercentRule
+  /** Sigue la inflación mensual estimada configurada en Supuestos. */
+  | { type: 'inflation' };
+
+export type ExpenseFrequency = 'monthly' | 'bimonthly' | 'quarterly' | 'annual';
+
+export interface FixedExpense {
+  id: string;
+  name: string;
+  category: string;
+  amountCents: Cents;
+  currency: Currency;
+  frequency: ExpenseFrequency;
+  dueDay?: number;
+  /** Mes desde el que rige el importe cargado (y primer vencimiento). */
+  startPeriod: Period;
+  endPeriod?: Period;
+  update: ExpenseUpdateRule;
+  amountChanges: AmountChange[];
+  overrides: Record<Period, MonthOverride>;
+  isDemo?: boolean;
+}
+
+export interface CardInstallment {
+  id: string;
+  description: string;
+  installmentCents: Cents;
+  currency: Currency;
+  totalInstallments: number;
+  paidInstallments: number;
+  /** Mes de la próxima cuota a pagar. */
+  nextPeriod: Period;
+  card?: string;
+  isDemo?: boolean;
+}
+
+export interface Debt {
+  id: string;
+  name: string;
+  installmentCents: Cents;
+  currency: Currency;
+  remainingInstallments: number;
+  nextPeriod: Period;
+  /** Mes estimado de finalización, si se conoce (la última cuota no se proyecta después). */
+  endPeriod?: Period;
+  isDemo?: boolean;
+}
+
+export interface VariableExpense {
+  id: string;
+  name: string;
+  currency: Currency;
+  /** Estimación mensual por defecto. */
+  defaultCents: Cents;
+  /** Importes específicos por mes. */
+  overrides: Record<Period, MonthOverride>;
+  startPeriod?: Period;
+  endPeriod?: Period;
+  isDemo?: boolean;
+}
+
+export type BalanceKind = 'bank' | 'wallet' | 'cash' | 'other';
+
+export interface Balance {
+  id: string;
+  name: string;
+  kind: BalanceKind;
+  currency: Currency;
+  amountCents: Cents;
+  isDemo?: boolean;
+}
+
+/** Cotización de referencia: pesos por cada dólar. */
+export interface FxReference {
+  id: string;
+  name: string;
+  /** Cotización actual (ARS por USD) para el mes en curso. */
+  currentRate: number;
+  /** Variación mensual estimada (%) para proyectar meses futuros. */
+  monthlyChangePct: number;
+  /** Cotizaciones cargadas a mano por mes. La proyección continúa desde la última. */
+  overrides: Record<Period, number>;
+  isDemo?: boolean;
+}
+
+export type IncreaseStatus = 'published' | 'estimated';
+
+export interface AgreementIncrease {
+  id: string;
+  /** Mes desde el que aplica el aumento. */
+  period: Period;
+  percent: number;
+  status: IncreaseStatus;
+}
+
+export interface SalaryAgreement {
+  id: string;
+  name: string;
+  /** Fuente informada por el usuario (ej. "acuerdo publicado por el sindicato"). */
+  source?: string;
+  increases: AgreementIncrease[];
+  /** Aumento estimado a aplicar después del último aumento cargado. */
+  futureEstimate: { percent: number; everyMonths: number } | null;
+  isDemo?: boolean;
+}
+
+export interface Settings {
+  displayCurrency: Currency;
+  /** Cotización usada para consolidar y mostrar ARS/USD. */
+  displayFxReferenceId: string;
+  /** Inflación mensual estimada (%) para gastos con "evolución estimada". */
+  inflationMonthlyPct: number;
+}
+
+export interface AppData {
+  schemaVersion: 1;
+  incomes: Income[];
+  fixedExpenses: FixedExpense[];
+  installments: CardInstallment[];
+  debts: Debt[];
+  variableExpenses: VariableExpense[];
+  balances: Balance[];
+  fxReferences: FxReference[];
+  agreements: SalaryAgreement[];
+  settings: Settings;
+}
+
+export type ItemType = 'income' | 'fixed' | 'installment' | 'debt' | 'variable';
+
+export type FxSource = 'current' | 'manual' | 'projected';
+
+export interface FxInfo {
+  referenceId: string;
+  referenceName: string;
+  rate: number;
+  source: FxSource;
+}
+
+export interface ProjectionLine {
+  itemId: string;
+  itemType: ItemType;
+  name: string;
+  direction: 'in' | 'out';
+  /** Importe en la moneda original. */
+  originalCents: Cents;
+  currency: Currency;
+  /** Importe expresado en cada moneda de visualización. */
+  amounts: Record<Currency, Cents>;
+  /** Estado del valor según la moneda en que se lo mire (la conversión puede agregar estimación). */
+  status: Record<Currency, ValueStatus>;
+  /** Cotización usada para expresar la línea en la otra moneda. */
+  fx: FxInfo | null;
+  /** Explicación legible de la regla aplicada este mes. */
+  explanation: string;
+  isDemo?: boolean;
+}
+
+export type StatusBreakdown = Record<ValueStatus, Cents>;
+
+export interface MonthTotals {
+  income: Cents;
+  expense: Cents;
+  result: Cents;
+  /** Saldo acumulado al cierre del mes; null si no hay saldos iniciales. */
+  balance: Cents | null;
+  incomeByStatus: StatusBreakdown;
+  expenseByStatus: StatusBreakdown;
+}
+
+export interface MonthProjection {
+  period: Period;
+  index: number;
+  displayFx: FxInfo | null;
+  lines: ProjectionLine[];
+  totals: Record<Currency, MonthTotals>;
+}
+
+export interface Projection {
+  startPeriod: Period;
+  months: MonthProjection[];
+  hasInitialBalance: boolean;
+  initialBalance: Record<Currency, Cents> | null;
+  warnings: string[];
+}

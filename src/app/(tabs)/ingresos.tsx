@@ -1,0 +1,47 @@
+import { router } from 'expo-router';
+import React from 'react';
+import { Text, View } from 'react-native';
+import { formatMoney } from '../../domain/money';
+import { formatPeriodShort } from '../../domain/period';
+import { useStore } from '../../state/store';
+import { Button, Card, DemoBadge, EmptyState, ListItem, Muted, Screen, StatusBadge, Title } from '../../ui/components';
+import { incomeRuleLabel } from '../../ui/labels';
+import { spacing } from '../../ui/theme';
+
+export default function Ingresos() {
+  const { data, projection } = useStore();
+  const m0 = projection.months[0];
+  return (
+    <Screen>
+      <Button title="+ Agregar ingreso" onPress={() => router.push('/ingreso/nuevo')} />
+      {data.incomes.length === 0 ? (
+        <EmptyState title="Todavía no cargaste ingresos" text="Por ejemplo: tu sueldo, un trabajo freelance en dólares o un ingreso extra." />
+      ) : (
+        <Card>
+          <Title>Tus ingresos</Title>
+          {data.incomes.map((i) => {
+            const ag = i.update.type === 'agreement' ? data.agreements.find((a) => a.id === (i.update as { agreementId: string }).agreementId) : undefined;
+            const fx = data.fxReferences.find((r) => r.id === i.fxReferenceId) ?? data.fxReferences.find((r) => r.id === data.settings.displayFxReferenceId);
+            const line = m0.lines.find((l) => l.itemId === i.id);
+            return (
+              <ListItem
+                key={i.id}
+                title={i.name}
+                badges={<>{i.kind === 'variable' ? <StatusBadge status="estimated" /> : null}{i.isDemo ? <DemoBadge /> : null}</>}
+                subtitle={`${i.frequency === 'once' ? `Único · ${formatPeriodShort(i.startPeriod)}` : 'Mensual'} · ${incomeRuleLabel(i, ag?.name, fx?.name)}`}
+                onPress={() => router.push(`/ingreso/${i.id}`)}
+                right={
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={{ fontWeight: '600' }}>{formatMoney(i.amountCents, i.currency)}</Text>
+                    {line && i.currency === 'USD' ? <Muted style={{ fontSize: 12 }}>≈ {formatMoney(line.amounts.ARS, 'ARS', { decimals: false })} este mes</Muted> : null}
+                  </View>
+                }
+              />
+            );
+          })}
+        </Card>
+      )}
+      <Muted style={{ paddingHorizontal: spacing.xs }}>Los importes se guardan en su moneda original. La conversión a pesos usa la cotización elegida para cada ingreso.</Muted>
+    </Screen>
+  );
+}

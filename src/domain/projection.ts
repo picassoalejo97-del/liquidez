@@ -1,0 +1,283 @@
+/**
+ * Motor de proyección de liquidez. Funciones puras: reciben los datos y el mes
+ * inicial y devuelven la proyección. No dependen de la interfaz ni del almacenamiento.
+ */
+import { agreementFactor, fxRateFor, inflationFactor, percentFactor, type FactorResult } from './assumptions';
+import { applyFactor, convert, formatNumber, sum } from './money';
+import { comparePeriods, diffMonths, formatPeriodShort, periodRange } from './period';
+import type {
+  AmountChange, AppData, Cents, Currency, FixedExpense, FxInfo, FxReference, Income, MonthOverride,
+  MonthProjection, MonthTotals, Period, Projection, ProjectionLine, StatusBreakdown, ValueStatus,
+} from './types';
+
+export const HORIZON_MONTHS = 12;
+export const CURRENCIES: Currency[] = ['ARS', 'USD'];
+
+const STATUS_RANK: Record<ValueStatus, number> = { real: 0, confirmed: 1, estimated: 2 };
+function worst(a: ValueStatus, b: ValueStatus): ValueStatus {
+  return STATUS_RANK[a] >= STATUS_RANK[b] ? a : b;
+}
+
+export function findFxReference(data: AppData, id?: string): FxReference | undefined {
+  return (
+    (id ? data.fxReferences.find((r) => r.id === id) : undefined) ??
+    data.fxReferences.find((r) => r.id === data.settings.displayFxReferenceId) ??
+    data.fxReferences[0]
+  );
+}
+
+function inWindow(p: Period, start?: Period, end?: Period): boolean {
+  if (start && comparePeriods(p, start) < 0) return false;
+  if (end && comparePeriods(p, end) > 0) return false;
+  return true;
+}
+
+/** Importe base vigente en `p`: el último cambio "desde este mes" o el importe original. */
+export function baseAmountAt(
+  item: { amountCents: Cents; startPeriod: Period; amountChanges: AmountChange[] },
+  p: Period,
+): { period: Period; amountCents: Cents; fromChange: boolean } {
+  let best: AmountChange | null = null;
+  for (const c of item.amountChanges) {
+    if (comparePeriods(c.from, p) <= 0 && (!best || comparePeriods(c.from, best.from) > 0)) best = c;
+  }
+  return best
+    ? { period: best.from, amountCents: best.amountCents, fromChange: true }
+    : { period: item.startPeriod, amountCents: item.amountCents, fromChange: false };
+}
+
+interface NativeValue {
+  cents: Cents;
+  status: ValueStatus;
+  explanation: string;
+}
+
+function overrideValue(ov: MonthOverride): NativeValue {
+  return {
+    cents: ov.amountCents,
+    status: ov.actual ? 'real' : 'confirmed',
+    explanation: ov.actual ? 'Importe real (ya ocurrió)' : 'Importe cargado para este mes',
+  };
+}
+
+function describeBase(base: { period: Period; fromChange: boolean }): string {
+  return base.fromChange ? `importe vigente desde ${formatPeriodShort(base.period)}` : 'importe cargado';
+}
+
+function incomeValue(data: AppData, income: Income, p: Period, start: Period, warnings: Set<string>): NativeValue {
+  const ov = income.overrides[p];
+  if (ov) return overrideValue(ov);
+  const base = baseAmountAt(income, p);
+  let f: FactorResult = { factor: 1, estimated: false, notes: [] };
+  let rule = income.currency === 'USD' ? 'Fijo en USD' : 'Sin actualización';
+  const u = income.update;
+  if (u.type === 'agreement') {
+    const ag = data.agreements.find((a) => a.id === u.agreementId);
+    if (ag) {
+      f = agreementFactor(ag, base.period, p);
+      rule = `Aumentos según ${ag.name}`;
+    } else {
+      warnings.add(`El ingreso "${income.name}" usa un convenio que ya no existe; se proyecta sin aumentos.`);
+    }
+  } else if (u.type === 'percent') {
+    f = percentFactor(u, base.period, p);
+    rule = 'Aumento manual';
+  } else if (u.type === 'fx') {
+    const ref = findFxReference(data, income.fxReferenceId);
+    if (ref) {
+      const from = fxRateFor(ref, comparePeriods(base.period, start) < 0 ? start : base.period, start);
+      const to = fxRateFor(ref, p, start);
+      if (from.rate > 0) {
+        f = {
+          factor: to.rate / from.rate,
+          estimated: to.source === 'projected' || from.source === 'projected',
+          notes: from.rate === to.rate ? [] : [`cotización ${ref.name} ${formatNumber(from.rate)} → ${formatNumber(to.rate)}`],
+        };
+      }
+      rule = `Sigue al dólar ${ref.name}`;
+    }
+  }
+  const cents = applyFactor(base.amountCents, f.factor);
+  const status: ValueStatus = income.kind === 'variable' || f.estimated ? 'estimated' : 'confirmed';
+  const detail = [describeBase(base), ...f.notes].join('; ');
+  return { cents, status, explanation: `${rule}: ${detail}` };
+}
+
+const FREQ_STEP: Record<FixedExpense['frequency'], number> = { monthly: 1, bimonthly: 2, quarterly: 3, annual: 12 };
+
+function fixedExpenseValue(data: AppData, e: FixedExpense, p: Period): NativeValue {
+  const ov = e.overrides[p];
+  if (ov) return overrideValue(ov);
+  const base = baseAmountAt(e, p);
+  let f: FactorResult = { factor: 1, estimated: false, notes: [] };
+  let rule = 'Importe fijo';
+  if (e.update.type === 'percent') {
+    f = percentFactor(e.update, base.period, p);
+    rule = 'Ajuste manual';
+  } else if (e.update.type === 'inflation') {
+    f = inflationFactor(data.settings.inflationMonthlyPct, base.period, p);
+    rule = 'Evolución estimada';
+  }
+  return {
+    cents: applyFactor(base.amountCents, f.factor),
+    status: f.estimated ? 'estimated' : 'confirmed',
+    explanation: `${rule}: ${[describeBase(base), ...f.notes].join('; ')}`,
+  };
+}
+
+function fxStatus(fx: FxInfo | null): ValueStatus {
+  return fx && fx.source === 'current' ? 'confirmed' : 'estimated';
+}
+
+function buildLine(
+  base: Omit<ProjectionLine, 'amounts' | 'status' | 'fx'>,
+  nativeStatus: ValueStatus,
+  fx: FxInfo | null,
+): ProjectionLine {
+  const amounts = {} as Record<Currency, Cents>;
+  const status = {} as Record<Currency, ValueStatus>;
+  for (const c of CURRENCIES) {
+    amounts[c] = convert(base.originalCents, base.currency, c, fx?.rate ?? 0);
+    status[c] = c === base.currency ? nativeStatus : worst(nativeStatus, fxStatus(fx));
+  }
+  return { ...base, amounts, status, fx };
+}
+
+function emptyBreakdown(): StatusBreakdown {
+  return { real: 0, confirmed: 0, estimated: 0 };
+}
+
+export function computeInitialBalance(data: AppData, start: Period): Record<Currency, Cents> | null {
+  if (data.balances.length === 0) return null;
+  const ref = findFxReference(data);
+  const rate = ref ? fxRateFor(ref, start, start).rate : 0;
+  const out = {} as Record<Currency, Cents>;
+  for (const c of CURRENCIES) out[c] = sum(data.balances.map((b) => convert(b.amountCents, b.currency, c, rate)));
+  return out;
+}
+
+export function projectLiquidity(data: AppData, startPeriod: Period, monthsCount = HORIZON_MONTHS): Projection {
+  const warnings = new Set<string>();
+  const displayRef = findFxReference(data);
+  if (!displayRef || !(displayRef.currentRate > 0)) {
+    warnings.add('Configurá una cotización del dólar en Supuestos para convertir entre ARS y USD.');
+  }
+  const initialBalance = computeInitialBalance(data, startPeriod);
+  const running = initialBalance ? { ...initialBalance } : null;
+
+  const months: MonthProjection[] = periodRange(startPeriod, monthsCount).map((p, index) => {
+    const displayFx = displayRef ? fxRateFor(displayRef, p, startPeriod) : null;
+    const lines: ProjectionLine[] = [];
+
+    for (const inc of data.incomes) {
+      const occurs = inc.frequency === 'once' ? inc.startPeriod === p : inWindow(p, inc.startPeriod, inc.endPeriod);
+      if (!occurs) continue;
+      const v = incomeValue(data, inc, p, startPeriod, warnings);
+      if (v.cents === 0) continue;
+      let fx = displayFx;
+      if (inc.currency === 'USD' && inc.fxReferenceId) {
+        const ref = data.fxReferences.find((r) => r.id === inc.fxReferenceId);
+        if (ref) fx = fxRateFor(ref, p, startPeriod);
+      }
+      lines.push(buildLine(
+        { itemId: inc.id, itemType: 'income', name: inc.name, direction: 'in', originalCents: v.cents, currency: inc.currency, explanation: v.explanation, isDemo: inc.isDemo },
+        v.status, fx,
+      ));
+    }
+
+    for (const e of data.fixedExpenses) {
+      if (!inWindow(p, e.startPeriod, e.endPeriod)) continue;
+      if (diffMonths(e.startPeriod, p) % FREQ_STEP[e.frequency] !== 0) continue;
+      const v = fixedExpenseValue(data, e, p);
+      if (v.cents === 0) continue;
+      lines.push(buildLine(
+        { itemId: e.id, itemType: 'fixed', name: e.name, direction: 'out', originalCents: v.cents, currency: e.currency, explanation: v.explanation, isDemo: e.isDemo },
+        v.status, displayFx,
+      ));
+    }
+
+    for (const ins of data.installments) {
+      const remaining = ins.totalInstallments - ins.paidInstallments;
+      const k = diffMonths(ins.nextPeriod, p);
+      if (k < 0 || k >= remaining) continue;
+      const number = ins.paidInstallments + k + 1;
+      lines.push(buildLine(
+        {
+          itemId: ins.id, itemType: 'installment', name: ins.description, direction: 'out',
+          originalCents: ins.installmentCents, currency: ins.currency, isDemo: ins.isDemo,
+          explanation: `Cuota ${number} de ${ins.totalInstallments}${ins.card ? ` · ${ins.card}` : ''}`,
+        },
+        'confirmed', displayFx,
+      ));
+    }
+
+    for (const d of data.debts) {
+      const k = diffMonths(d.nextPeriod, p);
+      if (k < 0 || k >= d.remainingInstallments) continue;
+      if (d.endPeriod && comparePeriods(p, d.endPeriod) > 0) continue;
+      lines.push(buildLine(
+        {
+          itemId: d.id, itemType: 'debt', name: d.name, direction: 'out',
+          originalCents: d.installmentCents, currency: d.currency, isDemo: d.isDemo,
+          explanation: `Cuota ${k + 1} de ${d.remainingInstallments} pendientes`,
+        },
+        'confirmed', displayFx,
+      ));
+    }
+
+    for (const v of data.variableExpenses) {
+      if (!inWindow(p, v.startPeriod, v.endPeriod)) continue;
+      const ov = v.overrides[p];
+      const cents = ov ? ov.amountCents : v.defaultCents;
+      if (cents === 0) continue;
+      lines.push(buildLine(
+        {
+          itemId: v.id, itemType: 'variable', name: v.name, direction: 'out', originalCents: cents,
+          currency: v.currency, isDemo: v.isDemo,
+          explanation: ov?.actual ? 'Importe real (ya ocurrió)' : ov ? 'Estimación cargada para este mes' : 'Estimación mensual',
+        },
+        ov?.actual ? 'real' : 'estimated', displayFx,
+      ));
+    }
+
+    const totals = {} as Record<Currency, MonthTotals>;
+    for (const c of CURRENCIES) {
+      const incomeByStatus = emptyBreakdown();
+      const expenseByStatus = emptyBreakdown();
+      for (const l of lines) {
+        const target = l.direction === 'in' ? incomeByStatus : expenseByStatus;
+        target[l.status[c]] += l.amounts[c];
+      }
+      const income = sum(Object.values(incomeByStatus));
+      const expense = sum(Object.values(expenseByStatus));
+      const result = income - expense;
+      let balance: Cents | null = null;
+      if (running) {
+        // Los movimientos "reales" ya están reflejados en el saldo actual cargado:
+        // se cuentan en el resultado del mes pero no se vuelven a sumar al saldo.
+        const realNet = incomeByStatus.real - expenseByStatus.real;
+        running[c] += result - realNet;
+        balance = running[c];
+      }
+      totals[c] = { income, expense, result, balance, incomeByStatus, expenseByStatus };
+    }
+
+    return { period: p, index, displayFx, lines, totals };
+  });
+
+  return {
+    startPeriod,
+    months,
+    hasInitialBalance: initialBalance !== null,
+    initialBalance,
+    warnings: [...warnings],
+  };
+}
+
+/** Meses con resultado o saldo negativo en la moneda indicada. */
+export function negativeMonths(projection: Projection, currency: Currency): { result: Period[]; balance: Period[] } {
+  return {
+    result: projection.months.filter((m) => m.totals[currency].result < 0).map((m) => m.period),
+    balance: projection.months.filter((m) => (m.totals[currency].balance ?? 0) < 0).map((m) => m.period),
+  };
+}
