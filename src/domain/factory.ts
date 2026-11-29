@@ -43,6 +43,7 @@ export function demoData(start: Period): AppData {
       { casa: 'blue', current: { compra: 1230, venta: 1250 }, source: 'manual' },
       { casa: 'bolsa', current: { compra: 1240, venta: 1255 }, source: 'manual' },
       { casa: 'cripto', current: { compra: 1260, venta: 1270 }, source: 'manual' },
+      { casa: 'tarjeta', current: { compra: 1495, venta: 1560 }, source: 'manual' },
     ],
     agreements: [
       {

@@ -11,8 +11,11 @@ function roundRate(r: number): number {
   return Math.round(r * 100 + 1e-9) / 100;
 }
 
-export const FX_CASAS: FxCasa[] = ['oficial', 'blue', 'bolsa', 'cripto'];
-export const FX_CASA_LABEL: Record<FxCasa, string> = { oficial: 'Oficial', blue: 'Blue', bolsa: 'MEP', cripto: 'Cripto' };
+export const FX_CASAS: FxCasa[] = ['oficial', 'blue', 'bolsa', 'cripto', 'tarjeta'];
+export const FX_CASA_LABEL: Record<FxCasa, string> = { oficial: 'Oficial', blue: 'Blue', bolsa: 'MEP', cripto: 'Cripto', tarjeta: 'Tarjeta' };
+
+/** Cotización sugerida para compras en dólares con tarjeta. */
+export const CARD_FX_DEFAULT = { casa: 'tarjeta', side: 'sell' } as const;
 export const FX_SIDES: FxSide[] = ['buy', 'avg', 'sell'];
 export const FX_SIDE_LABEL: Record<FxSide, string> = { buy: 'compra', avg: 'promedio', sell: 'venta' };
 
@@ -34,7 +37,7 @@ export function currentPair(q: FxQuote): FxPair | null {
 
 /**
  * Cotización que corresponde a una elección en un mes: siempre la cotización
- * actualizada de HOY del tipo (Oficial, Blue, MEP, Cripto) y la medida (compra,
+ * actualizada de HOY del tipo (Oficial, Blue, MEP, Cripto, Tarjeta) y la medida (compra,
  * promedio o venta) elegidos. El dólar no se proyecta.
  *
  * `anchor` es el mes al que corresponde el valor de hoy (el próximo cobro o pago).

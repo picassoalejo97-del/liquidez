@@ -307,7 +307,7 @@ describe('datos de demostración', () => {
     expect(clean.incomes.map((i) => i.id)).toEqual(['mine']);
     expect(clean.incomes[0].update.type).toBe('none');
     expect(clean.fixedExpenses).toHaveLength(0);
-    expect(clean.fxQuotes).toHaveLength(4);
+    expect(clean.fxQuotes).toHaveLength(5);
   });
 
   test('la demo produce una proyección completa', () => {
@@ -348,7 +348,7 @@ describe('migración de datos v1', () => {
     };
     const d = migrateData(v1);
     expect(d.schemaVersion).toBe(2);
-    expect(d.fxQuotes.map((q) => q.casa)).toEqual(['oficial', 'blue', 'bolsa', 'cripto']);
+    expect(d.fxQuotes.map((q) => q.casa)).toEqual(['oficial', 'blue', 'bolsa', 'cripto', 'tarjeta']);
     expect(d.incomes[0].fx).toEqual({ casa: 'bolsa', side: 'sell' });
     expect(d.settings.displayFx).toEqual({ casa: 'oficial', side: 'sell' });
     const mep = d.fxQuotes.find((q) => q.casa === 'bolsa')!;
@@ -366,6 +366,16 @@ describe('migración de datos v1', () => {
     for (const k of ['trends', 'changeMode', 'monthlyChangePct', 'overrides']) expect(m.fxQuotes[0]).not.toHaveProperty(k);
     expect(m.settings).not.toHaveProperty('fxTrendMonths');
     expect(m.incomes[0].update).toEqual({ type: 'none' });
+  });
+
+  test('datos guardados con cuatro cotizaciones suman el dólar tarjeta (sin valor hasta consultar la fuente)', () => {
+    const d = emptyData() as unknown as Record<string, any>;
+    d.fxQuotes = d.fxQuotes.filter((q: { casa: string }) => q.casa !== 'tarjeta');
+    const m = migrateData(d);
+    expect(m.fxQuotes.map((q) => q.casa)).toEqual(['oficial', 'blue', 'bolsa', 'cripto', 'tarjeta']);
+    expect(m.fxQuotes[4].current).toBeNull();
+    const withMarket = applyMarketQuotes(m, { tarjeta: { compra: 2047.5, venta: 2112.5, quotedAt: 'x' } }, 'now')!;
+    expect(withMarket.fxQuotes[4]).toMatchObject({ casa: 'tarjeta', current: { compra: 2047.5, venta: 2112.5 }, source: 'api' });
   });
 
   test('aplicar cotizaciones de mercado solo cambia si hay valores nuevos', () => {

@@ -1,6 +1,7 @@
 import { router, Stack } from 'expo-router';
 import React, { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
+import { CARD_FX_DEFAULT } from '../domain/assumptions';
 import { newId } from '../domain/factory';
 import { centsToInput, formatMoney, parseCents } from '../domain/money';
 import { addMonths, formatPeriodLong } from '../domain/period';
@@ -41,7 +42,8 @@ export default function ImportStatement() {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [due, setDue] = useState(addMonths(startPeriod, 1));
   const [card, setCard] = useState('');
-  const [fx, setFx] = useState<FxChoice>(data.settings.displayFx);
+  // Las compras en dólares con tarjeta se pagan en pesos al dólar tarjeta.
+  const [fx, setFx] = useState<FxChoice>(CARD_FX_DEFAULT);
   const [detectedDue, setDetectedDue] = useState<DueDate | undefined>();
   const [alreadyPaid, setAlreadyPaid] = useState(false);
 

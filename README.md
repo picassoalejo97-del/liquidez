@@ -191,7 +191,7 @@ En el ingreso, con la regla **"Convenio / sindicato"**, se elige el convenio de 
 ## Fuentes externas: estado actual
 
 - **Cotizaciones del dólar:** se obtienen de **DolarApi** (https://dolarapi.com/v1/dolares), un servicio público y gratuito, sin garantía de disponibilidad.
-  - La app ofrece solo cuatro cotizaciones: **Oficial, Blue, MEP y Cripto**. El usuario no las crea.
+  - La app ofrece cinco cotizaciones: **Oficial, Blue, MEP, Cripto y Tarjeta**. El usuario no las crea. El dólar tarjeta (oficial con impuestos y percepciones) es el que se sugiere por defecto para las compras en dólares con tarjeta, cargadas a mano o importadas del resumen.
   - Cada ingreso y cada gasto en USD elige su cotización y su medida: **compra, promedio entre compra y venta, o venta**. Lo que no tiene una elección propia (saldos en USD y la vista en USD) usa la cotización general elegida en Supuestos.
   - Se consultan al abrir la app y al volver a ella, como mucho cada 15 minutos, además del botón "Actualizar".
   - **Próximo sueldo:** en Inicio, cada ingreso en USD muestra su próximo cobro pasado a pesos con la cotización **de hoy** del dólar elegido. Se recalcula cada vez que se actualiza la cotización.

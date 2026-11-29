@@ -1,5 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
+import { CARD_FX_DEFAULT } from '../../domain/assumptions';
 import { newId } from '../../domain/factory';
 import { centsToInput, formatMoney, parseCents } from '../../domain/money';
 import { addMonths, formatPeriodLong } from '../../domain/period';
@@ -17,7 +18,7 @@ export default function InstallmentForm() {
 
   const [description, setDescription] = useState(existing?.description ?? '');
   const [currency, setCurrency] = useState<Currency>(existing?.currency ?? 'ARS');
-  const [fx, setFx] = useState<FxChoice>(existing?.fx ?? data.settings.displayFx);
+  const [fx, setFx] = useState<FxChoice>(existing?.fx ?? CARD_FX_DEFAULT);
   const [amount, setAmount] = useState(existing ? centsToInput(existing.installmentCents) : '');
   const [total, setTotal] = useState(existing ? String(existing.totalInstallments) : '');
   const [paid, setPaid] = useState(existing ? String(existing.paidInstallments) : '0');

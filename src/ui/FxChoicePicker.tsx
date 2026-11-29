@@ -9,7 +9,7 @@ import { colors, spacing } from './theme';
 
 const SIDE_OPTION_LABEL: Record<FxSide, string> = { buy: 'Compra', avg: 'Promedio', sell: 'Venta' };
 
-/** Elige cotización (Oficial, Blue, MEP, Cripto) y valor (compra, promedio o venta). */
+/** Elige cotización (Oficial, Blue, MEP, Cripto, Tarjeta) y valor (compra, promedio o venta). */
 export function FxChoicePicker({ label, value, onChange, hint }: { label: string; value: FxChoice; onChange: (c: FxChoice) => void; hint?: string }) {
   const { data } = useStore();
   const q = data.fxQuotes.find((x) => x.casa === value.casa);

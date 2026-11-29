@@ -21,6 +21,7 @@ export function guessCasa(name: string): FxCasa {
   if (n.includes('blue') || n.includes('informal')) return 'blue';
   if (n.includes('mep') || n.includes('bolsa')) return 'bolsa';
   if (n.includes('cripto') || n.includes('crypto') || n.includes('usdt')) return 'cripto';
+  if (n.includes('tarjeta')) return 'tarjeta';
   return 'oficial';
 }
 

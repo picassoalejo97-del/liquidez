@@ -152,7 +152,8 @@ export interface Balance {
 }
 
 /** Cotizaciones disponibles (se obtienen de DolarApi; el usuario no las crea). */
-export type FxCasa = 'oficial' | 'blue' | 'bolsa' | 'cripto';
+/** 'tarjeta': dólar oficial con los impuestos y percepciones de los consumos con tarjeta. */
+export type FxCasa = 'oficial' | 'blue' | 'bolsa' | 'cripto' | 'tarjeta';
 /** Qué valor de la cotización se usa: compra, promedio entre compra y venta, o venta. */
 export type FxSide = 'buy' | 'avg' | 'sell';
 
