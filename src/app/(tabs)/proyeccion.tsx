@@ -11,7 +11,7 @@ import type { MonthProjection } from '../../domain/types';
 import { useStore } from '../../state/store';
 import { Banner, Button, Field, Muted, Screen, StatusBadge } from '../../ui/components';
 import { Disclosure } from '../../ui/Disclosure';
-import { MarginEditor } from '../../ui/MarginEditor';
+import { MarginSummary } from '../../ui/MarginEditor';
 import { marginLabel, monthHealth } from '../../domain/margin';
 import { RangeBar } from '../../ui/RangeBar';
 import { colors, spacing } from '../../ui/theme';
@@ -245,7 +245,7 @@ export default function Proyeccion() {
 
       <Disclosure title="¿Cómo se calcula?">
         <View style={{ gap: 8 }}>
-          <MarginEditor />
+          <MarginSummary />
           <Text style={s.body}>
             <Text style={{ fontWeight: '600' }}>Dólar:</Text> cada ingreso o gasto en USD usa la cotización de hoy del dólar que elegiste en él (no se proyecta una suba). Saldos y vista en USD: {fxChoiceLabel(data.settings.displayFx)}{today ? ` ($ ${formatNumber(today.rate)})` : ''}.
           </Text>

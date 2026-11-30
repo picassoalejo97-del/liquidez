@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { DEFAULT_MARGIN, marginLabel, marginOf } from '../domain/margin';
@@ -6,11 +7,25 @@ import { useStore } from '../state/store';
 import { Button, Chips, Field, MoneyField } from './components';
 import { colors, spacing } from './theme';
 
-/** Ver y cambiar el margen de seguridad (lo mínimo que querés que te quede libre cada mes). */
+/** Resumen del margen de seguridad con acceso a Supuestos, donde se cambia. */
+export function MarginSummary() {
+  const { data } = useStore();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+      <Text style={{ flex: 1, color: colors.text, fontSize: 14 }}>
+        <Text style={{ fontWeight: '600' }}>Margen de seguridad:</Text> {marginLabel(data.settings)}
+      </Text>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/supuestos')}>
+        <Text style={{ color: colors.primary, fontWeight: '600', fontSize: 13 }}>Cambiar en Supuestos</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** Cambiar el margen de seguridad (lo mínimo que querés que te quede libre cada mes). Va en Supuestos. */
 export function MarginEditor() {
   const { data, updateSettings } = useStore();
   const mg = marginOf(data.settings);
-  const [open, setOpen] = useState(false);
   const [type, setType] = useState<'percent' | 'amount'>(mg.type);
   const [pct, setPct] = useState(mg.type === 'percent' ? formatNumber(mg.percent) : '10');
   const [amount, setAmount] = useState(mg.type === 'amount' ? centsToInput(mg.amountCents) : '');
@@ -27,34 +42,26 @@ export function MarginEditor() {
       updateSettings({ safetyMargin: { type: 'amount', amountCents: c } });
     }
     setError(undefined);
-    setOpen(false);
   };
 
   return (
     <View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <Text style={{ flex: 1, color: colors.text, fontSize: 14 }}>
-          <Text style={{ fontWeight: '600' }}>Margen de seguridad:</Text> {marginLabel(data.settings)}
-        </Text>
-        <Pressable accessibilityRole="button" onPress={() => setOpen(!open)}>
-          <Text style={{ color: colors.primary, fontWeight: '600', fontSize: 13 }}>{open ? 'Cerrar' : 'Cambiar'}</Text>
-        </Pressable>
-      </View>
-      <Text style={{ fontSize: 12, color: colors.muted, marginTop: 2 }}>
-        Lo mínimo que querés que te quede libre cada mes para imprevistos. Si un mes queda por debajo, se avisa que te queda corto.
+      <Text style={{ fontSize: 13, color: colors.muted, marginBottom: spacing.sm }}>
+        Lo mínimo que querés que te quede libre cada mes para imprevistos. Si un mes queda por debajo, la app avisa que te queda corto (en Proyección, en Inicio y en «¿Me lo puedo permitir?»).
       </Text>
-      {open ? (
-        <View style={{ marginTop: spacing.sm }}>
+      <Text style={{ color: colors.text, fontSize: 14, marginBottom: spacing.sm }}>
+        Hoy: <Text style={{ fontWeight: '600' }}>{marginLabel(data.settings)}</Text>
+      </Text>
+      <View>
           <Chips value={type} onChange={setType} options={[{ value: 'percent', label: '% de mis ingresos' }, { value: 'amount', label: 'Monto fijo' }]} />
           {type === 'percent'
             ? <Field label="Porcentaje de los ingresos del mes" value={pct} onChangeText={setPct} keyboardType="decimal-pad" placeholder="10" error={error} />
             : <MoneyField label="Monto por mes (ARS)" value={amount} onChangeText={setAmount} placeholder="0" error={error} />}
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
             <Button small title="Guardar" onPress={save} />
-            <Button small variant="ghost" title="Usar 10% (recomendado)" onPress={() => { updateSettings({ safetyMargin: DEFAULT_MARGIN }); setType('percent'); setPct('10'); setOpen(false); }} />
+            <Button small variant="ghost" title="Usar 10% (recomendado)" onPress={() => { updateSettings({ safetyMargin: DEFAULT_MARGIN }); setType('percent'); setPct('10'); }} />
           </View>
-        </View>
-      ) : null}
+      </View>
     </View>
   );
 }

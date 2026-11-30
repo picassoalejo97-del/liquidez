@@ -8,7 +8,7 @@ import { lastPaymentPeriod, monthlyAmount, simulate, toItem, type Hypothetical, 
 import type { Currency } from '../domain/types';
 import { useStore } from '../state/store';
 import { CardPicker } from '../ui/CardPicker';
-import { MarginEditor } from '../ui/MarginEditor';
+import { MarginSummary } from '../ui/MarginEditor';
 import { Button, Card, Chips, Field, MoneyField, Muted, PeriodPicker, Screen, Title } from '../ui/components';
 import { CURRENCY_OPTIONS } from '../ui/labels';
 import { colors, spacing } from '../ui/theme';
@@ -85,7 +85,7 @@ export default function Permitir() {
             error={!countOk ? 'Entre 0 y 120.' : undefined} />
         ) : null}
         <PeriodPicker label={kind === 'cuotas' ? 'Primera cuota (mes en que se paga)' : kind === 'mensual' ? 'Desde' : 'Mes en que se paga'} value={first} onChange={setFirst} />
-        <View style={s.marginBox}><MarginEditor /></View>
+        <View style={s.marginBox}><MarginSummary /></View>
       </Card>
 
       {result ? (

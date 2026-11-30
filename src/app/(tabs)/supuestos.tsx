@@ -7,6 +7,7 @@ import { formatPeriodShort } from '../../domain/period';
 import { useStore } from '../../state/store';
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { AccountCard } from '../../ui/AccountCard';
+import { MarginEditor } from '../../ui/MarginEditor';
 import { Button, Card, Chips, DemoBadge, Field, ListItem, Money, Muted, Screen, Title } from '../../ui/components';
 import { BALANCE_KIND_LABEL, formatQuoteDate } from '../../ui/labels';
 import { colors, spacing } from '../../ui/theme';
@@ -129,6 +130,11 @@ export default function Supuestos() {
             Todavía no se pudo obtener la inflación del INDEC{inflationError ? ` (${inflationError})` : ''}. Mientras tanto se usa {formatNumber(data.settings.inflationMonthlyPct)}% mensual; podés cargarla a mano.
           </Muted>
         )}
+      </Card>
+
+      <Card>
+        <Title>Margen de seguridad</Title>
+        <MarginEditor />
       </Card>
 
       <Card>
