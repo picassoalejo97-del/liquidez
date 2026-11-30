@@ -94,6 +94,8 @@ export interface FixedExpense {
   update: ExpenseUpdateRule;
   amountChanges: AmountChange[];
   overrides: Record<Period, MonthOverride>;
+  /** CUIT de la empresa que factura (se recuerda al escanear una factura). */
+  cuit?: string;
   isDemo?: boolean;
 }
 

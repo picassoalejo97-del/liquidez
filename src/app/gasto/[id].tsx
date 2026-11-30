@@ -1,6 +1,6 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, router } from 'expo-router';
 import React, { useState } from 'react';
-import { Switch } from 'react-native';
+import { Switch, Pressable, View } from 'react-native';
 import { Text } from '../../ui/Text';
 import { newId } from '../../domain/factory';
 import { centsToInput } from '../../domain/money';
@@ -8,7 +8,7 @@ import { addMonths } from '../../domain/period';
 import type { Currency, ExpenseFrequency, FixedExpense, FxChoice } from '../../domain/types';
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { useStore } from '../../state/store';
-import { MoneyField, Banner, Card, Chips, Field, Muted, PeriodPicker, Row, Screen, Title } from '../../ui/components';
+import { MoneyField, Banner, Card, Chips, Field, Muted, PeriodPicker, Row, Screen, Title, Icon, IconBubble } from '../../ui/components';
 import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireText, goBack } from '../../ui/form';
 import { CURRENCY_OPTIONS, EXPENSE_FREQ_LABEL } from '../../ui/labels';
 import { MonthlyAdjustments } from '../../ui/MonthlyAdjustments';
@@ -54,6 +54,7 @@ export default function FixedExpenseForm() {
       update,
       amountChanges: existing?.amountChanges ?? [],
       overrides: existing?.overrides ?? {},
+      cuit: existing?.cuit,
       isDemo: existing?.isDemo,
     };
     setErrors(e);
@@ -65,6 +66,15 @@ export default function FixedExpenseForm() {
   return (
     <Screen footer={<FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('fixedExpenses', existing.id) : undefined} />}>
       <Stack.Screen options={{ title: existing ? 'Editar gasto fijo' : 'Nuevo gasto fijo' }} />
+      <Pressable accessibilityRole="button" onPress={() => router.push(existing ? `/factura?id=${existing.id}` : '/factura')}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.primarySoft, borderRadius: 16, padding: spacing.md, opacity: pressed ? 0.85 : 1 })}>
+        <IconBubble name="maximize" size={38} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: colors.primary, fontWeight: '700' }}>Escanear factura</Text>
+          <Text style={{ color: colors.muted, fontSize: 12 }}>{existing ? 'Actualizá el importe y el vencimiento con la última factura.' : 'Cargá este gasto desde el QR de la factura.'}</Text>
+        </View>
+        <Icon name="chevron-right" color={colors.primary} />
+      </Pressable>
       <Card>
         <Field label="Nombre" value={name} onChangeText={setName} placeholder="Ej: Alquiler, internet" error={errors.name} />
         <Chips label="Categoría" value={category} onChange={setCategory} options={CATEGORIES.map((c) => ({ value: c, label: c }))} />

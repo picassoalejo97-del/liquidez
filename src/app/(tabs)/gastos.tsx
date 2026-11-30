@@ -99,7 +99,8 @@ export default function Gastos() {
 
       <Section
         icon="home" title="Gastos fijos" addLabel="+ Agregar" onAdd={() => router.push('/gasto/nuevo')} empty={data.fixedExpenses.length === 0}
-        help="Alquiler, expensas, impuestos, servicios, obra social, seguros…"
+        help="Alquiler, expensas, impuestos, servicios, obra social, seguros… También podés escanear la factura."
+        footer={<View style={{ marginTop: spacing.md, alignSelf: 'flex-start' }}><Button small variant="secondary" title="Escanear factura" onPress={() => router.push('/factura')} /></View>}
       >
         {data.fixedExpenses.map((e) => {
           const ic = categoryIcon(e.category);

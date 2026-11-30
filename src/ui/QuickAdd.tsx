@@ -14,6 +14,7 @@ export function QuickAdd({ cards }: { cards: CreditCard[] }) {
     { label: 'Consumo con tarjeta', href: '/consumo/nuevo', show: cards.length > 0 },
     { label: 'Compra en cuotas', href: '/cuota/nuevo' },
     { label: 'Suscripción', href: '/suscripcion/nuevo', show: cards.length > 0 },
+    { label: 'Escanear factura', href: '/factura' },
     { label: 'Gasto fijo', href: '/gasto/nuevo' },
     { label: 'Gasto variable', href: '/variable/nuevo' },
     { label: 'Ingreso', href: '/ingreso/nuevo' },

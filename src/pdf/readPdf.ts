@@ -19,3 +19,15 @@ export async function readPdfRows(_data: ArrayBuffer, _password?: string): Promi
 export async function pickPdfFile(): Promise<{ name: string; data: ArrayBuffer } | null> {
   throw new Error('La importación de resúmenes en PDF por ahora está disponible en la versión web.');
 }
+
+export async function readPdfQrCodes(_data: ArrayBuffer): Promise<string[]> {
+  throw new Error('Escanear facturas por ahora está disponible en la versión web.');
+}
+
+export async function readImageQr(_data: ArrayBuffer, _type: string): Promise<string | null> {
+  throw new Error('Escanear facturas por ahora está disponible en la versión web.');
+}
+
+export async function pickInvoiceFile(): Promise<{ name: string; type: string; data: ArrayBuffer } | null> {
+  throw new Error('Escanear facturas por ahora está disponible en la versión web.');
+}

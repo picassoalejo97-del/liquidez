@@ -151,6 +151,15 @@ En la tarjeta (o en Gastos → Tarjetas de crédito) → **"Importar resumen (PD
 - La lógica de lectura es pura y testeable (`src/domain/statement.ts`). Para actualizar pdf.js: `npm run pdfjs:copy`.
 - **Excel y CSV:** el mismo botón acepta `.xlsx`, `.xls` (los que exportan muchos bancos son tablas HTML) y `.csv` (separador `;`, `,` o tabulación). Se leen en el dispositivo (`src/domain/sheet.ts`, con `fflate` para descomprimir el .xlsx) y cada fila se convierte al formato del lector de PDF, así se reutiliza todo: cuotas ("10 de 12", "C.05/12" o en dos columnas "Cuota" / "Total cuotas"), columnas "Monto en pesos / Monto en dólares" (o "Importe $ / Importe U$S"), "Fecha de vencimiento" y "Total a pagar". Las fechas e importes numéricos de Excel se convierten solos. Una hoja puede tener varias tablas (una por tarjeta). Los Excel binarios antiguos (.xls de Excel 97) no se leen: se pide guardarlos como .xlsx o .csv. Probado con la estructura real del resumen en Excel de Visa.
 
+## Escanear facturas (QR de AFIP/ARCA)
+
+- Desde un gasto fijo ("Escanear factura" arriba del formulario), desde Gastos → Gastos fijos o desde el "+" de Inicio (pantalla `/factura`).
+- **Cómo se lee:** el QR de la factura electrónica de AFIP/ARCA (formato oficial: una URL con un JSON en base64) trae **importe exacto, moneda, fecha de emisión y CUIT del emisor**. Se puede leer **desde el PDF** (se dibuja cada página y se busca el QR; además se lee del texto el **vencimiento**, el total y la razón social), **desde una foto** o **con la cámara** (versión web, también en el navegador del celular). Todo en el dispositivo, con `jsqr`; sin IA ni servidores.
+- **Gasto existente:** el importe nuevo se guarda como **"vigente desde"** el mes de la factura (el del vencimiento o, si no hay, el de emisión): los meses anteriores no cambian y la regla de aumento sigue desde ahí. También se actualiza el día de vencimiento. **Gasto nuevo:** se crea con nombre, importe, día de vencimiento y categoría Servicios (con evolución estimada), y se abre el formulario para ajustar frecuencia, vigencia y regla.
+- **Reconocimiento por CUIT:** el gasto guarda el CUIT de la empresa; la próxima factura de esa empresa se asocia sola al mismo gasto.
+- El QR no trae el vencimiento: desde el PDF se lee del texto; con la cámara o una foto se usa el día que ya tenía el gasto (o se pide). El código de barras de pago no se usa (cada empresa lo arma distinto).
+- Lógica pura y testeada en `src/domain/invoice.ts`.
+
 ## Convenios colectivos (paritarias)
 
 En el ingreso, con la regla **"Convenio / sindicato"**, se elige el convenio de una lista. La app aplica sola sus aumentos y bonos en el mes que corresponde.
