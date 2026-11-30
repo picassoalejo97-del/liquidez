@@ -69,6 +69,12 @@ Para generar binarios de tienda se usa EAS (`npx eas-cli@latest build`). Eso no 
 4. En **Project Settings → API**, copiá la *Project URL* y la clave *anon / publishable* a tu `.env`, y como variables de entorno del proyecto en Vercel. **Nunca uses la clave `service_role`** en la app.
 5. Opcional: en **Authentication → Providers → Email**, subí la longitud mínima de contraseña a 8 (la app ya lo exige). Configurá un servidor SMTP propio si vas a tener muchos usuarios: el envío de emails incluido en Supabase tiene un límite bajo por hora.
 
+## Protección de los datos (sincronización segura)
+
+- **Guardado condicional:** un dispositivo solo sube sus datos si la nube sigue como en su última sincronización. Si otro dispositivo guardó antes, se **combinan los cambios concepto por concepto** (por cada ingreso, gasto, cuota, etc. gana el lado que lo cambió; pagos marcados y ajustes también se combinan) en vez de pisar todo. Una cuenta que ya tiene datos nunca se sobrescribe con una "primera vez" vacía. Lógica pura y testeada en `src/cloud/sync.ts` (`mergeData`).
+- **Copias en el dispositivo:** antes de reemplazar o borrar los datos de un dispositivo (al traer los de la nube, al combinar, al restaurar o al "Borrar todos mis datos"), se guarda una copia local (las últimas 5). Se ven y restauran en **Cuenta y datos → Copias en este dispositivo**. Si la cuenta está vacía y el dispositivo tiene una copia con datos, Inicio ofrece restaurarla.
+- **Historial en la nube (opcional, recomendado):** `supabase/migrations/0003_user_data_history.sql` guarda en `user_data_history` las últimas 30 versiones de cada usuario antes de cada cambio o borrado. Hay que ejecutarlo una vez en Supabase → SQL Editor.
+
 ## Estructura
 
 ```

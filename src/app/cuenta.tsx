@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useStore } from '../state/store';
 import { AccountCard } from '../ui/AccountCard';
+import { BackupsCard } from '../ui/BackupsCard';
 import { Button, Card, Muted, Screen, Title } from '../ui/components';
 import { colors, spacing } from '../ui/theme';
 
@@ -15,6 +16,7 @@ export default function Cuenta() {
     <Screen>
       <Stack.Screen options={{ title: 'Cuenta y datos' }} />
       <AccountCard />
+      <BackupsCard />
       <Card>
         <Title>Datos</Title>
         <View style={{ gap: spacing.sm }}>

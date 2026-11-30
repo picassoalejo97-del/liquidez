@@ -3,15 +3,15 @@ import { AppState, Platform } from 'react-native';
 import { fetchMarketQuotes } from '../cloud/dolarApi';
 import { fetchInflationDefault } from '../cloud/inflation';
 import { applyInflationRef } from '../domain/inflation';
-import { deleteMyAccount, deleteRemote, fetchRemote, pushRemote } from '../cloud/remote';
-import { decideInitial, shouldAdoptRemote, type LocalCache } from '../cloud/sync';
+import { deleteMyAccount, deleteRemote, fetchRemote, pushRemote, SyncConflictError } from '../cloud/remote';
+import { countItems, decideInitial, mergeData, shouldAdoptRemote, type LocalCache } from '../cloud/sync';
 import { demoData, emptyData, hasDemoData, removeDemoData } from '../domain/factory';
 import { addMonths, currentPeriod } from '../domain/period';
 import { applyMarketQuotes } from '../domain/quotes';
 import { defaultRange, normalizeRange, projectRange, type PeriodRangeSel } from '../domain/projection';
 import { applyStatement, undoStatement, type Reconciliation } from '../domain/cards';
 import type { AppData, CardStatement, FxQuote, Period, Projection, Settings } from '../domain/types';
-import { clearCache, clearLegacyData, loadCache, loadLegacyData, saveCache } from '../storage/repository';
+import { clearCache, clearLegacyData, loadBackups, loadCache, loadLegacyData, saveBackup, saveCache, type LocalBackup } from '../storage/repository';
 
 export type Collection =
   | 'incomes' | 'fixedExpenses' | 'installments' | 'debts' | 'variableExpenses' | 'balances' | 'agreements'
@@ -62,6 +62,10 @@ interface StoreValue {
   prepareSignOut(force?: boolean): Promise<boolean>;
   retryLoad(): void;
   syncNow(): void;
+  /** Copias de datos guardadas en este dispositivo antes de reemplazarlos (la más reciente primero). */
+  backups: LocalBackup[];
+  /** Vuelve a los datos de una copia (y los sube a la nube). */
+  restoreBackup(savedAt: string): void;
   /** Reemplaza una cotización (variación estimada, valores a mano). */
   updateQuote(quote: FxQuote): void;
   /** Estado de la consulta de cotizaciones a DolarApi. */
@@ -104,6 +108,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   const cacheRef = useRef<LocalCache | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pushing = useRef(false);
+  const conflicts = useRef(0);
   const alive = useRef(true);
   // push y schedulePush se llaman entre sí: schedulePush usa la última versión de push vía ref.
   const pushRef = useRef<() => Promise<void>>(async () => {});
@@ -120,18 +125,41 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     setSyncStatus('saving');
     const sent = cache.data;
     try {
-      const syncedAt = await pushRemote(userId, sent);
+      // Tras 3 conflictos seguidos (ya combinados con la nube), se guarda sin condición para no trabarse.
+      const syncedAt = await pushRemote(userId, sent, cache.syncedAt, conflicts.current >= 3);
+      conflicts.current = 0;
       if (!alive.current) return;
       const current = cacheRef.current!;
       // Si hubo cambios mientras se subía, siguen pendientes.
       const stillDirty = current.data !== sent;
-      cacheRef.current = { ...current, syncedAt, dirty: stillDirty };
+      cacheRef.current = { ...current, syncedAt, dirty: stillDirty, base: sent };
       await saveCache(userId, cacheRef.current);
       setSyncError(undefined);
       setSyncStatus(stillDirty ? 'pending' : 'saved');
       if (stillDirty) schedulePush();
     } catch (e) {
       if (!alive.current) return;
+      if (e instanceof SyncConflictError) {
+        // Otro dispositivo guardó antes: se combinan los cambios en vez de pisarlos.
+        conflicts.current += 1;
+        try {
+          const remote = await fetchRemote(userId);
+          const current = cacheRef.current!;
+          if (!remote) {
+            cacheRef.current = { ...current, syncedAt: null };
+          } else {
+            const merged = mergeData(current.base ?? null, current.data, remote.data);
+            cacheRef.current = { ...current, data: merged, base: remote.data, syncedAt: remote.updatedAt, dirty: true };
+            setData(merged);
+          }
+          await saveCache(userId, cacheRef.current);
+          pushing.current = false;
+          schedulePush(0);
+          return;
+        } catch {
+          /* sin conexión: se reintenta */
+        }
+      }
       setSyncError(e instanceof Error ? e.message : String(e));
       setSyncStatus('pending');
       schedulePush(RETRY_MS);
@@ -139,6 +167,14 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       pushing.current = false;
     }
   }, [userId, schedulePush]);
+
+  const [backups, setBackups] = useState<LocalBackup[]>([]);
+  /** Antes de reemplazar los datos de este dispositivo, guarda una copia (si tenían algo y cambian). */
+  const backupBeforeReplace = useCallback(async (old: AppData | undefined, next: AppData, reason: string) => {
+    if (!old || countItems(old) === 0 || JSON.stringify(old) === JSON.stringify(next)) return;
+    setBackups(await saveBackup(userId, old, reason));
+  }, [userId]);
+  useEffect(() => { void loadBackups(userId).then(setBackups); }, [userId]);
   useEffect(() => { pushRef.current = push; }, [push]);
 
   // Carga inicial: copia local + nube.
@@ -175,12 +211,19 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         setData(emptyData());
         setFirstRun(true);
       } else if (decision.kind === 'use-remote') {
-        cacheRef.current = { data: decision.data, syncedAt: decision.syncedAt, dirty: false, editedAt: new Date().toISOString() };
+        await backupBeforeReplace(cache?.data, decision.data, 'Antes de traer los datos de la nube');
+        cacheRef.current = { data: decision.data, syncedAt: decision.syncedAt, dirty: false, editedAt: new Date().toISOString(), base: decision.data };
         await saveCache(userId, cacheRef.current);
         setData(decision.data);
+      } else if (decision.kind === 'merge') {
+        await backupBeforeReplace(cache?.data, decision.data, 'Antes de combinar con la nube');
+        cacheRef.current = { data: decision.data, syncedAt: decision.syncedAt, dirty: true, editedAt: new Date().toISOString(), base: decision.base };
+        await saveCache(userId, cacheRef.current);
+        setData(decision.data);
+        void push();
       } else {
         cacheRef.current = {
-          data: decision.data, syncedAt: cache?.syncedAt ?? null, dirty: true, editedAt: cache?.editedAt ?? new Date().toISOString(),
+          data: decision.data, syncedAt: cache?.syncedAt ?? null, dirty: true, editedAt: cache?.editedAt ?? new Date().toISOString(), base: cache?.base,
         };
         setData(decision.data);
         if (!cache && legacy) await clearLegacyData();
@@ -193,7 +236,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       alive.current = false;
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [userId, loadAttempt, push, schedulePush]);
+  }, [userId, loadAttempt, push, schedulePush, backupBeforeReplace]);
 
   // Al volver a la app, traer cambios hechos en otro dispositivo (si acá no hay cambios pendientes).
   useEffect(() => {
@@ -206,7 +249,8 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       try {
         const remote = await fetchRemote(userId);
         if (remote && cacheRef.current && shouldAdoptRemote(cacheRef.current, remote)) {
-          cacheRef.current = { data: remote.data, syncedAt: remote.updatedAt, dirty: false, editedAt: new Date().toISOString() };
+          await backupBeforeReplace(cacheRef.current.data, remote.data, 'Antes de traer cambios de otro dispositivo');
+          cacheRef.current = { data: remote.data, syncedAt: remote.updatedAt, dirty: false, editedAt: new Date().toISOString(), base: remote.data };
           await saveCache(userId, cacheRef.current);
           setData(remote.data);
         }
@@ -221,7 +265,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     }
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void refresh(); });
     return () => sub.remove();
-  }, [userId, push]);
+  }, [userId, push, backupBeforeReplace]);
 
   const commit = useCallback((updater: (d: AppData) => AppData | null) => {
     setFirstRun(false);
@@ -229,7 +273,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       const next = updater(prev);
       if (!next) return prev;
       cacheRef.current = {
-        data: next, syncedAt: cacheRef.current?.syncedAt ?? null, dirty: true, editedAt: new Date().toISOString(),
+        data: next, syncedAt: cacheRef.current?.syncedAt ?? null, dirty: true, editedAt: new Date().toISOString(), base: cacheRef.current?.base,
       };
       void saveCache(userId, cacheRef.current);
       setSyncStatus('pending');
@@ -345,7 +389,13 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       return merged;
     }),
     clearDemo: () => commit(removeDemoData),
+    backups,
+    restoreBackup: (savedAt) => {
+      const b = backups.find((x) => x.savedAt === savedAt);
+      if (b) commit((d) => { void backupBeforeReplace(d, b.data, 'Antes de restaurar una copia'); return b.data; });
+    },
     resetAll: async () => {
+      await backupBeforeReplace(data, emptyData(), 'Antes de borrar todos los datos');
       await deleteRemote(userId);
       await clearCache(userId);
       cacheRef.current = null;
@@ -372,7 +422,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     updateQuote: (quote) => commit((d) => ({ ...d, fxQuotes: d.fxQuotes.map((q) => (q.casa === quote.casa ? quote : q)) })),
     quotesStatus, quotesError, quotesCheckedAt, inflationError,
     refreshQuotes: () => { void refreshQuotes(true); },
-  }), [status, error, syncStatus, syncError, firstRun, data, startPeriod, commit, userId, push, quotesStatus, quotesError, quotesCheckedAt, inflationError, refreshQuotes, customRange]);
+  }), [status, error, syncStatus, syncError, firstRun, data, startPeriod, commit, userId, push, quotesStatus, quotesError, quotesCheckedAt, inflationError, refreshQuotes, customRange, backups, backupBeforeReplace]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

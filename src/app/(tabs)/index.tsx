@@ -12,12 +12,20 @@ import { LiquidityChart } from '../../ui/LiquidityChart';
 import { RangeBar } from '../../ui/RangeBar';
 import { UsdSalaryCard } from '../../ui/UsdSalaryCard';
 import { QuickAdd } from '../../ui/QuickAdd';
+import { backupSummary } from '../../ui/BackupsCard';
+import { countItems } from '../../cloud/sync';
 import { AlertsCard } from '../../ui/AlertsCard';
 import { buildAlerts } from '../../domain/alerts';
 import { colors, spacing } from '../../ui/theme';
 
 export default function Dashboard() {
-  const { data, projection, near, firstRun, hasDemo, loadDemo, clearDemo, startEmpty, togglePaid } = useStore();
+  const { data, projection, near, firstRun, hasDemo, loadDemo, clearDemo, startEmpty, togglePaid, backups, restoreBackup } = useStore();
+  const rescue = countItems(data) === 0 ? backups.find((b) => countItems(b.data) > 0) : undefined;
+  const rescueBanner = rescue ? (
+    <Banner tone="warning" action={<Button small variant="secondary" title="Restaurar" onPress={() => restoreBackup(rescue.savedAt)} />}>
+      {`Tu cuenta está vacía, pero este dispositivo guardó una copia con tus datos (${backupSummary(rescue.data)}). ¿La restaurás?`}
+    </Banner>
+  ) : null;
   const cur = data.settings.displayCurrency;
   const [liqMode, setLiqMode] = useState<'next' | 'range'>('next');
   const showAcc = !!data.settings.showAccumulated;
@@ -25,6 +33,7 @@ export default function Dashboard() {
   if (firstRun) {
     return (
       <Screen>
+        {rescueBanner}
         <Card>
           <Title>Bienvenida/o</Title>
           <Muted>
@@ -78,6 +87,7 @@ export default function Dashboard() {
   return (
     <View style={{ flex: 1 }}>
     <Screen>
+      {rescueBanner}
       {hasDemo ? (
         <Banner tone="info" action={<Button small variant="secondary" title="Borrar demo" onPress={clearDemo} />}>
           Estás viendo datos de demostración (ficticios).
