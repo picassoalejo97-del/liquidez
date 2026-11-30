@@ -2,6 +2,7 @@
  * "¿Me lo puedo permitir?": suma una compra o gasto hipotético a los datos y
  * compara la proyección antes y después, sin guardar nada. Funciones puras.
  */
+import { monthMargin } from './margin';
 import { addMonths, comparePeriods } from './period';
 import { normalizeRange, projectRange, type PeriodRangeSel } from './projection';
 import type { AppData, CardInstallment, Cents, Currency, FixedExpense, Period, Projection } from './types';
@@ -69,6 +70,8 @@ export interface SimRow {
   after: Cents;
   balanceBefore: Cents | null;
   balanceAfter: Cents | null;
+  /** Margen de seguridad del mes (lo mínimo que se quiere que quede libre). */
+  margin: Cents;
 }
 
 export interface SimResult {
@@ -76,15 +79,20 @@ export interface SimResult {
   after: Projection;
   /** Meses con pagos de la compra (o todos, si es mensual sin fin). */
   rows: SimRow[];
-  /** Meses que pasan de positivo (o cero) a negativo. */
-  turnNegative: Period[];
-  /** Meses que ya eran negativos antes. */
+  /** Meses que quedan en negativo con la compra. */
+  negative: Period[];
+  /** De esos, los que ya eran negativos antes. */
   alreadyNegative: Period[];
+  /** Meses que quedan en positivo pero por debajo del margen de seguridad. */
+  short: Period[];
   /** Peor mes después de sumar la compra. */
   worst: SimRow | null;
   /** Saldo acumulado más bajo después (si hay saldos cargados). */
   lowestBalance: { period: Period; cents: Cents } | null;
-  /** 'ok': ningún mes queda en negativo · 'tight': no agrega negativos pero ya había · 'no': deja meses en negativo. */
+  /**
+   * 'ok': todos los meses conservan el margen de seguridad · 'tight': ninguno queda en
+   * negativo, pero alguno queda por debajo del margen · 'no': algún mes queda en negativo.
+   */
   verdict: 'ok' | 'tight' | 'no';
 }
 
@@ -107,15 +115,17 @@ export function simulate(
     after: m.totals[currency].result,
     balanceBefore: before.months[i].totals[currency].balance,
     balanceAfter: m.totals[currency].balance,
+    margin: monthMargin(data.settings, m, currency),
   })).filter((x) => x.before !== x.after);
-  const turnNegative = rows.filter((x) => x.after < 0 && x.before >= 0).map((x) => x.period);
+  const negative = rows.filter((x) => x.after < 0).map((x) => x.period);
   const alreadyNegative = rows.filter((x) => x.before < 0).map((x) => x.period);
+  const short = rows.filter((x) => x.after >= 0 && x.after < x.margin).map((x) => x.period);
   const worst = rows.length ? rows.reduce((a, b) => (b.after < a.after ? b : a)) : null;
   let lowestBalance: SimResult['lowestBalance'] = null;
   for (const m of after.months) {
     const b = m.totals[currency].balance;
     if (b !== null && (!lowestBalance || b < lowestBalance.cents)) lowestBalance = { period: m.period, cents: b };
   }
-  const verdict = turnNegative.length ? 'no' : alreadyNegative.length ? 'tight' : 'ok';
-  return { before, after, rows, turnNegative, alreadyNegative, worst, lowestBalance, verdict };
+  const verdict = negative.length ? 'no' : short.length ? 'tight' : 'ok';
+  return { before, after, rows, negative, alreadyNegative, short, worst, lowestBalance, verdict };
 }

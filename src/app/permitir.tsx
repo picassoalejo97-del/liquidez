@@ -8,6 +8,7 @@ import { lastPaymentPeriod, monthlyAmount, simulate, toItem, type Hypothetical, 
 import type { Currency } from '../domain/types';
 import { useStore } from '../state/store';
 import { CardPicker } from '../ui/CardPicker';
+import { MarginEditor } from '../ui/MarginEditor';
 import { Button, Card, Chips, Field, MoneyField, Muted, PeriodPicker, Screen, Title } from '../ui/components';
 import { CURRENCY_OPTIONS } from '../ui/labels';
 import { colors, spacing } from '../ui/theme';
@@ -57,6 +58,8 @@ export default function Permitir() {
   const tone = result?.verdict === 'ok' ? { bg: '#E3F4EA', fg: colors.positive, icon: '✓' }
     : result?.verdict === 'tight' ? { bg: colors.warningSoft, fg: colors.warning, icon: '!' }
       : { bg: colors.negativeSoft, fg: colors.negative, icon: '✕' };
+  const months = (ps: string[]) => ps.map(formatPeriodShort).join(', ');
+  const tightest = result ? result.rows.filter((r) => result.short.includes(r.period)).reduce<typeof result.rows[number] | null>((a, b) => (!a || b.after - b.margin < a.after - a.margin ? b : a), null) : null;
 
   return (
     <Screen>
@@ -82,6 +85,7 @@ export default function Permitir() {
             error={!countOk ? 'Entre 0 y 120.' : undefined} />
         ) : null}
         <PeriodPicker label={kind === 'cuotas' ? 'Primera cuota (mes en que se paga)' : kind === 'mensual' ? 'Desde' : 'Mes en que se paga'} value={first} onChange={setFirst} />
+        <View style={s.marginBox}><MarginEditor /></View>
       </Card>
 
       {result ? (
@@ -90,15 +94,16 @@ export default function Permitir() {
             <View style={[s.icon, { backgroundColor: tone.fg }]}><Text style={s.iconText}>{tone.icon}</Text></View>
             <View style={{ flex: 1 }}>
               <Text style={[s.verdictTitle, { color: tone.fg }]}>
-                {result.verdict === 'ok' ? 'Sí, te lo podés permitir' : result.verdict === 'tight' ? 'Entra, pero ya tenés meses en negativo' : 'Así no te alcanza'}
+                {result.verdict === 'ok' ? 'Sí, te lo podés permitir' : result.verdict === 'tight' ? 'Te alcanza, pero queda corto' : 'Así no te alcanza'}
               </Text>
               <Text style={s.verdictText}>
                 {result.verdict === 'no'
-                  ? `${result.turnNegative.length === 1 ? 'Un mes queda' : `${result.turnNegative.length} meses quedan`} en negativo: ${result.turnNegative.map(formatPeriodShort).join(', ')}.`
-                  : result.verdict === 'tight'
-                    ? `No agrega meses en negativo, pero ${result.alreadyNegative.map(formatPeriodShort).join(', ')} ya lo estaban.`
-                    : 'Todos los meses siguen en positivo.'}
-                {result.worst ? ` El mes más justo es ${formatPeriodLong(result.worst.period)}: te quedarían ${fmt(result.worst.after)}.` : ''}
+                  ? `${result.negative.length === 1 ? 'Un mes queda' : `${result.negative.length} meses quedan`} en negativo: ${months(result.negative)}.${result.alreadyNegative.length ? ` (${months(result.alreadyNegative)} ya estaba${result.alreadyNegative.length > 1 ? 'n' : ''} en negativo sin la compra.)` : ''}${result.worst ? ` En ${formatPeriodLong(result.worst.period)} te faltarían ${fmt(-result.worst.after)}.` : ''}`
+                  : result.verdict === 'tight' && tightest
+                    ? (result.short.length === 1
+                      ? `En ${formatPeriodLong(tightest.period)} te quedarían ${fmt(tightest.after)} libres para imprevistos, menos que tu margen de seguridad de ${fmt(tightest.margin)}.`
+                      : `En ${months(result.short)} te quedaría menos que tu margen de seguridad. El peor: ${formatPeriodLong(tightest.period)}, con ${fmt(tightest.after)} libres para imprevistos (tu margen es ${fmt(tightest.margin)}).`)
+                    : `Todos los meses te dejan al menos tu margen de seguridad.${result.worst ? ` El más justo es ${formatPeriodLong(result.worst.period)}: te quedarían ${fmt(result.worst.after)}.` : ''}`}
               </Text>
               {result.lowestBalance && data.settings.showAccumulated ? (
                 <Text style={s.verdictText}>Tu saldo acumulado más bajo sería {fmt(result.lowestBalance.cents)} ({formatPeriodShort(result.lowestBalance.period)}).</Text>
@@ -117,8 +122,8 @@ export default function Permitir() {
               <Text style={[s.th, s.num]}>Con la compra</Text>
             </View>
             {result.rows.map((r) => (
-              <View key={r.period} style={[s.row, r.after < 0 && s.rowNeg]}>
-                <Text style={[s.month, { flex: 1 }]}>{capitalize(formatPeriodShort(r.period))}</Text>
+              <View key={r.period} style={[s.row, r.after < 0 ? s.rowNeg : r.after < r.margin ? s.rowShort : null]}>
+                <Text style={[s.month, { flex: 1 }]}>{capitalize(formatPeriodShort(r.period))}{r.after >= 0 && r.after < r.margin ? <Text style={s.shortTag}>  corto</Text> : null}</Text>
                 <Text style={[s.td, s.num, { color: colors.muted }]}>{formatPlain(r.before)}</Text>
                 <Text style={[s.td, s.num, { fontWeight: '700', color: r.after < 0 ? colors.negative : colors.text }]}>{formatPlain(r.after)}</Text>
               </View>
@@ -149,6 +154,7 @@ export default function Permitir() {
 }
 
 const s = StyleSheet.create({
+  marginBox: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.md, marginTop: spacing.xs },
   verdict: { flexDirection: 'row', gap: spacing.md, borderRadius: 20, padding: spacing.lg },
   icon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   iconText: { color: '#fff', fontWeight: '700', fontSize: 16 },
@@ -159,6 +165,8 @@ const s = StyleSheet.create({
   num: { flex: 1.3, textAlign: 'right' },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9, paddingHorizontal: spacing.sm, borderRadius: 10, marginVertical: 1 },
   rowNeg: { backgroundColor: colors.negativeSoft },
+  rowShort: { backgroundColor: colors.warningSoft },
+  shortTag: { fontSize: 11, color: colors.warning, fontWeight: '600' },
   month: { fontSize: 14, fontWeight: '600', color: colors.text },
   td: { fontSize: 13, fontVariant: ['tabular-nums'] },
 });

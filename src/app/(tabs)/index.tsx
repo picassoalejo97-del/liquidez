@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 import { formatMoney } from '../../domain/money';
 import { addMonths, capitalize, formatPeriodLong, formatPeriodShort } from '../../domain/period';
 import { negativeMonths } from '../../domain/projection';
+import { marginLabel, monthHealth } from '../../domain/margin';
 import { balancesAgeDays, monthItems, STALE_BALANCE_DAYS, untilNextPay, upcomingPayments } from '../../domain/today';
 import { useStore } from '../../state/store';
 import { Banner, Button, Card, Chips, Divider, Money, Muted, Row, Screen, Title } from '../../ui/components';
@@ -54,6 +55,7 @@ export default function Dashboard() {
   // Las alertas miran los meses proyectados (desde el mes que viene).
   const futureMonths = projection.months.filter((m) => m.period > projection.todayPeriod);
   const neg = negativeMonths({ ...projection, months: futureMonths }, cur);
+  const tightMonths = futureMonths.filter((m) => monthHealth(data.settings, m, cur) === 'tight');
   const isEmpty = data.incomes.length + data.fixedExpenses.length + data.installments.length + data.debts.length + data.variableExpenses.length === 0;
 
   // Liquidez proyectada: el mes que viene, o el período elegido.
@@ -147,6 +149,10 @@ export default function Dashboard() {
           {showAcc && neg.balance.length
             ? `Tu saldo quedaría en negativo en ${neg.balance.map(formatPeriodShort).join(', ')}.`
             : `Gastarías más de lo que cobrás en ${neg.result.map(formatPeriodShort).join(', ')}.`}
+        </Banner>
+      ) : tightMonths.length ? (
+        <Banner tone="warning" action={<Button small variant="secondary" title="Ver" onPress={() => router.push('/proyeccion')} />}>
+          {`Te queda corto en ${tightMonths.map((m) => formatPeriodShort(m.period)).join(', ')}: te sobraría menos que tu margen de seguridad (${marginLabel(data.settings)}).`}
         </Banner>
       ) : null}
 

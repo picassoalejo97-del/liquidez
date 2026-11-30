@@ -306,7 +306,17 @@ export interface Settings {
   inflationAuto?: InflationRef;
   /** Mostrar el saldo acumulado proyectado (vista opcional; por defecto no). */
   showAccumulated?: boolean;
+  /**
+   * Margen de seguridad: lo mínimo que se quiere que quede libre cada mes (para
+   * imprevistos). Por defecto, el 10% de los ingresos del mes.
+   */
+  safetyMargin?: SafetyMargin;
 }
+
+export type SafetyMargin =
+  | { type: 'percent'; percent: number }
+  /** Monto fijo en pesos. */
+  | { type: 'amount'; amountCents: Cents };
 
 /** Inflación por defecto calculada con datos del INDEC. */
 export interface InflationRef {

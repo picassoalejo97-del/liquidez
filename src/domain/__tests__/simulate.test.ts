@@ -1,3 +1,5 @@
+import { monthHealth, monthMargin } from '../margin';
+import { projectLiquidity } from '../projection';
 import { emptyData } from '../factory';
 import { lastPaymentPeriod, monthlyAmount, simulate, toItem, type Hypothetical } from '../simulate';
 import type { AppData } from '../types';
@@ -34,13 +36,29 @@ describe('¿me lo puedo permitir?', () => {
   test('cuotas que no entran: meses en negativo', () => {
     const r = simulate(data(), h({ count: 4 }), range, '2026-11', undefined, 'ARS');
     expect(r.verdict).toBe('no');
-    expect(r.turnNegative).toEqual(['2026-12', '2027-01', '2027-02', '2027-03']);
+    expect(r.negative).toEqual(['2026-12', '2027-01', '2027-02', '2027-03']);
     expect(r.worst?.after).toBe(-100_000_00);
+  });
+
+  test('margen de seguridad: queda corto aunque no sea negativo', () => {
+    // Ingresos 1.000.000, gastos 800.000: quedan 200.000. Un viaje de 150.000 deja 50.000,
+    // menos que el 10% de los ingresos (100.000).
+    const viaje = h({ kind: 'unico', amountCents: 150_000_00, firstPeriod: '2027-03' });
+    const r = simulate(data(), viaje, range, '2026-11', undefined, 'ARS');
+    expect(r.verdict).toBe('tight');
+    expect(r.short).toEqual(['2027-03']);
+    expect(r.rows[0].margin).toBe(100_000_00);
+    // Con un margen fijo de 40.000, entra.
+    const d = data();
+    d.settings = { ...d.settings, safetyMargin: { type: 'amount', amountCents: 40_000_00 } };
+    expect(simulate(d, viaje, range, '2026-11', undefined, 'ARS').verdict).toBe('ok');
+    // Con 600.000 queda en negativo.
+    expect(simulate(data(), { ...viaje, amountCents: 600_000_00 }, range, '2026-11', undefined, 'ARS').verdict).toBe('no');
   });
 
   test('pago único y gasto mensual', () => {
     expect(simulate(data(), h({ kind: 'unico', amountCents: 150_000_00, firstPeriod: '2027-03' }), range, '2026-11', undefined, 'ARS').rows)
-      .toEqual([expect.objectContaining({ period: '2027-03', after: 50_000_00 })]);
+      .toEqual([expect.objectContaining({ period: '2027-03', after: 50_000_00, margin: 100_000_00 })]);
     const mensual = h({ kind: 'mensual', amountCents: 50_000_00, count: 0, firstPeriod: '2027-01' });
     expect(lastPaymentPeriod(mensual)).toBeUndefined();
     const r = simulate(data(), mensual, range, '2026-11', undefined, 'ARS');
@@ -67,5 +85,18 @@ describe('¿me lo puedo permitir?', () => {
     d.balances = [{ id: 'b', name: 'Banco', kind: 'bank', currency: 'ARS', amountCents: 50_000_00 }];
     const r = simulate(d, h({ count: 4 }), range, '2026-11', undefined, 'ARS');
     expect(r.lowestBalance).toBeTruthy();
+  });
+});
+
+describe('margen de seguridad', () => {
+  test('mes justo, negativo u holgado; monto fijo en USD', () => {
+    const d = data();
+    const m = projectLiquidity(d, '2026-12', 1, undefined, 0, '2026-11').months[0];
+    expect(monthMargin(d.settings, m, 'ARS')).toBe(100_000_00);
+    expect(monthHealth(d.settings, m, 'ARS')).toBe('ok'); // sobran 200.000
+    d.settings = { ...d.settings, safetyMargin: { type: 'percent', percent: 25 } };
+    expect(monthHealth(d.settings, m, 'ARS')).toBe('tight');
+    d.settings = { ...d.settings, safetyMargin: { type: 'amount', amountCents: 100_000_00 } };
+    expect(monthMargin(d.settings, m, 'USD')).toBe(100_00); // a $1000
   });
 });

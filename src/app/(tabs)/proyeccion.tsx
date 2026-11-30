@@ -11,6 +11,8 @@ import type { MonthProjection } from '../../domain/types';
 import { useStore } from '../../state/store';
 import { Banner, Button, Field, Muted, Screen, StatusBadge } from '../../ui/components';
 import { Disclosure } from '../../ui/Disclosure';
+import { MarginEditor } from '../../ui/MarginEditor';
+import { marginLabel, monthHealth } from '../../domain/margin';
 import { RangeBar } from '../../ui/RangeBar';
 import { colors, spacing } from '../../ui/theme';
 
@@ -59,6 +61,7 @@ export default function Proyeccion() {
   );
   const n = Math.max(1, months.length);
   const negatives = months.filter((m) => m.totals[cur].result < 0);
+  const tight = months.filter((m) => monthHealth(data.settings, m, cur) === 'tight');
   const maxAbs = Math.max(1, ...months.map((m) => Math.abs(m.totals[cur].result)));
   const withAcc = showAcc && projection.hasInitialBalance;
   const fmt = (c: number) => formatMoney(c, cur, { decimals: false });
@@ -81,9 +84,14 @@ export default function Proyeccion() {
             <Text style={[s.chipText, { color: negatives.length ? colors.negative : colors.positive }]}>
               {negatives.length
                 ? `${negatives.length} ${negatives.length === 1 ? 'mes' : 'meses'} en negativo`
-                : 'Todos los meses en positivo'}
+                : tight.length ? 'Ningún mes en negativo' : 'Todos los meses en positivo'}
             </Text>
           </View>
+          {tight.length ? (
+            <View style={[s.chip, { backgroundColor: colors.warningSoft }]}>
+              <Text style={[s.chipText, { color: colors.warning }]}>{tight.length} {tight.length === 1 ? 'mes queda corto' : 'meses quedan cortos'}</Text>
+            </View>
+          ) : null}
           {simulating ? (
             <View style={[s.chip, { backgroundColor: colors.warningSoft }]}>
               <Text style={[s.chipText, { color: colors.warning }]}>Simulando dólar +{formatNumber(simPct!)}%/mes</Text>
@@ -126,7 +134,7 @@ export default function Proyeccion() {
           const top = ch?.reasons[0];
           const open = openMonth === m.period;
           return (
-            <View key={m.period} style={[s.rowWrap, neg && s.rowNeg, open && s.rowOpen]}>
+            <View key={m.period} style={[s.rowWrap, neg && s.rowNeg, !neg && monthHealth(data.settings, m, cur) === 'tight' && s.rowShort, open && s.rowOpen]}>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${formatPeriodShort(m.period)}: ver por qué cambia`}
               onPress={() => setOpenMonth(open ? null : m.period)}
               style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}>
@@ -204,6 +212,12 @@ export default function Proyeccion() {
           <Text style={s.small}>El mes incluye importes estimados</Text>
           <Text style={[s.small, { marginLeft: 'auto' }]}>{cur === 'ARS' ? 'En pesos' : 'En dólares'}, sin centavos</Text>
         </View>
+        {tight.length ? (
+          <View style={[s.legend, { marginTop: 4 }]}>
+            <View style={[s.estDot, { backgroundColor: colors.warningSoft, borderWidth: 1, borderColor: colors.warning, width: 10, height: 10, borderRadius: 3 }]} />
+            <Text style={s.small}>Queda corto: positivo, pero menos que tu margen de seguridad ({marginLabel(data.settings)})</Text>
+          </View>
+        ) : null}
         <Text style={[s.small, { marginTop: 4 }]}>Tocá un mes para ver por qué cambia y el detalle de cada concepto.</Text>
       </View>
 
@@ -231,6 +245,7 @@ export default function Proyeccion() {
 
       <Disclosure title="¿Cómo se calcula?">
         <View style={{ gap: 8 }}>
+          <MarginEditor />
           <Text style={s.body}>
             <Text style={{ fontWeight: '600' }}>Dólar:</Text> cada ingreso o gasto en USD usa la cotización de hoy del dólar que elegiste en él (no se proyecta una suba). Saldos y vista en USD: {fxChoiceLabel(data.settings.displayFx)}{today ? ` ($ ${formatNumber(today.rate)})` : ''}.
           </Text>
@@ -297,6 +312,7 @@ const s = StyleSheet.create({
   rowWrap: { borderRadius: 10, marginVertical: 1 },
   row: { flexDirection: 'row', alignItems: 'center', paddingTop: 10, paddingBottom: 6, paddingHorizontal: spacing.sm },
   rowNeg: { backgroundColor: colors.negativeSoft },
+  rowShort: { backgroundColor: colors.warningSoft },
   rowOpen: { backgroundColor: '#F3F6FA' },
   hintRow: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: spacing.sm, paddingBottom: 8, marginTop: -2 },
   hintArrow: { fontSize: 9, width: 10 },
