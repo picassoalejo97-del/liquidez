@@ -62,6 +62,7 @@ function AppStack() {
       <Stack.Screen name="suscripcion/[id]" options={{ title: 'Suscripción' }} />
       <Stack.Screen name="este-mes" options={{ title: 'Este mes' }} />
       <Stack.Screen name="saldos" options={{ title: 'Actualizar saldos' }} />
+      <Stack.Screen name="permitir" options={{ title: '¿Me lo puedo permitir?' }} />
     </Stack>
   );
 }

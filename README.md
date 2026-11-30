@@ -177,6 +177,8 @@ En el ingreso, con la regla **"Convenio / sindicato"**, se elige el convenio de 
 - Arriba, la barra de período y moneda; debajo, el **resumen del período**: resultado total, ingresos, gastos, promedio mensual, cuántos meses quedan en negativo y la cotización de referencia (una sola vez).
 - **Mes a mes:** los meses con resultado negativo se resaltan en rojo suave; cada resultado lleva una barra fina proporcional; un punto ámbar indica que el mes incluye estimados. Al final, **Total** y **Promedio**. Tocar un mes abre su detalle.
 - **Simular suba del dólar** y **¿Cómo se calcula?** (supuestos y estados) son secciones plegables.
+- **¿Por qué cambia?** Debajo de cada mes se ve el motivo principal del cambio contra el mes anterior ("Cobrás aguinaldo", "Terminás de pagar Televisor", "Alquiler sube 10%", "Visa: termina Heladera y se cobra Antivirus"). Al tocar el mes se despliegan todos los motivos con su impacto en el resultado, los cambios menores sumados y el acceso al detalle. El mes en curso no se compara (está a medias). Lógica en `src/domain/changes.ts`.
+- **¿Me lo puedo permitir?** (botón en Proyección y en el "+" de Inicio): se carga una compra en cuotas (con o sin tarjeta), un pago único o un gasto mensual nuevo y se ve, sin guardar nada, cómo queda cada mes con y sin la compra: veredicto (te alcanza / ya tenías meses en negativo / así no te alcanza), el mes más justo y, si está activado, el saldo acumulado más bajo. El rango se extiende hasta la última cuota. Con "Lo compro" se agrega de verdad. Lógica en `src/domain/simulate.ts`.
 
 ## Formularios
 

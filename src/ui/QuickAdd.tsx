@@ -9,6 +9,7 @@ export function QuickAdd({ cards }: { cards: CreditCard[] }) {
   const [open, setOpen] = useState(false);
   const go = (href: Href) => { setOpen(false); router.push(href); };
   const items: { label: string; href: Href; show?: boolean }[] = [
+    { label: '¿Me lo puedo permitir?', href: '/permitir' },
     { label: 'Consumo con tarjeta', href: '/consumo/nuevo', show: cards.length > 0 },
     { label: 'Compra en cuotas', href: '/cuota/nuevo' },
     { label: 'Suscripción', href: '/suscripcion/nuevo', show: cards.length > 0 },

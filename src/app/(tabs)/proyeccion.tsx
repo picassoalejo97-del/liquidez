@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fxChoiceLabel } from '../../domain/assumptions';
 import { effectiveInflationPct } from '../../domain/inflation';
 import { formatMoney, formatNumber, formatPlain, parseDecimal } from '../../domain/money';
-import { capitalize, formatPeriodShort } from '../../domain/period';
+import { addMonths, capitalize, comparePeriods, formatPeriodShort } from '../../domain/period';
+import { explainChanges, type MonthChanges } from '../../domain/changes';
 import { fxFor, projectRange } from '../../domain/projection';
 import type { MonthProjection } from '../../domain/types';
 import { useStore } from '../../state/store';
@@ -31,6 +32,23 @@ export default function Proyeccion() {
     () => (simulating ? projectRange(data, viewRange, startPeriod, new Date().getDate(), simPct!) : real),
     [simulating, data, startPeriod, simPct, real, viewRange],
   );
+  // ¿Por qué cambia? Cada mes contra el anterior (el mes en curso no se compara: está a medias).
+  const changes = useMemo(() => {
+    const ms = projection.months;
+    const firstPrev = addMonths(viewRange.from, -1);
+    const extra = comparePeriods(firstPrev, projection.todayPeriod) > 0
+      ? projectRange(data, { from: firstPrev, to: firstPrev }, startPeriod, new Date().getDate(), simulating ? simPct! : 0).months[0]
+      : undefined;
+    const out: Record<string, MonthChanges | undefined> = {};
+    ms.forEach((m, i) => {
+      const prev = i > 0 ? ms[i - 1] : extra;
+      if (!prev || prev.period === projection.todayPeriod || m.period === projection.todayPeriod) return;
+      out[m.period] = explainChanges(data, prev, m, cur, projection.todayPeriod);
+    });
+    return out;
+  }, [projection, data, cur, viewRange.from, startPeriod, simulating, simPct]);
+  const [openMonth, setOpenMonth] = useState<string | null>(null);
+
   const hasUsd = [...data.incomes, ...data.fixedExpenses, ...data.installments, ...data.debts, ...data.variableExpenses]
     .some((x) => x.currency === 'USD');
 
@@ -77,6 +95,15 @@ export default function Proyeccion() {
         </Text>
       </View>
 
+      <Pressable accessibilityRole="button" onPress={() => router.push('/permitir')} style={({ pressed }) => [s.afford, pressed && { opacity: 0.85 }]}>
+        <View style={s.affordIcon}><Text style={{ color: colors.primary, fontSize: 18, fontWeight: '700' }}>?</Text></View>
+        <View style={{ flex: 1 }}>
+          <Text style={s.affordTitle}>¿Me lo puedo permitir?</Text>
+          <Text style={s.small}>Simulá una compra o un gasto nuevo y mirá cómo quedan tus meses.</Text>
+        </View>
+        <Text style={{ color: colors.primary, fontSize: 18 }}>›</Text>
+      </Pressable>
+
       {showAcc && !projection.hasInitialBalance ? (
         <Banner tone="info">Sin saldos cargados no hay saldo acumulado: cargá tus saldos de hoy.</Banner>
       ) : null}
@@ -95,10 +122,14 @@ export default function Proyeccion() {
           const neg = t.result < 0;
           const past = m.period < projection.todayPeriod;
           const est = hasEstimates(m, cur);
+          const ch = changes[m.period];
+          const top = ch?.reasons[0];
+          const open = openMonth === m.period;
           return (
-            <Pressable key={m.period} accessibilityRole="button" accessibilityLabel={`Ver detalle de ${formatPeriodShort(m.period)}`}
-              onPress={() => router.push(`/mes/${m.period}`)}
-              style={({ pressed }) => [s.row, neg && s.rowNeg, pressed && { opacity: 0.7 }]}>
+            <View key={m.period} style={[s.rowWrap, neg && s.rowNeg, open && s.rowOpen]}>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${formatPeriodShort(m.period)}: ver por qué cambia`}
+              onPress={() => setOpenMonth(open ? null : m.period)}
+              style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}>
               <View style={{ flex: 1.1, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                 <Text style={[s.month, past && { color: colors.muted }]}>{capitalize(formatPeriodShort(m.period))}</Text>
                 {est ? <View style={s.estDot} accessibilityLabel="Incluye estimados" /> : null}
@@ -118,6 +149,40 @@ export default function Proyeccion() {
                 </Text>
               ) : null}
             </Pressable>
+            {top && !open ? (
+              <Pressable onPress={() => setOpenMonth(m.period)} style={s.hintRow}>
+                <Text style={[s.hintArrow, { color: top.deltaCents >= 0 ? colors.positive : colors.negative }]}>{top.deltaCents >= 0 ? '▲' : '▼'}</Text>
+                <Text style={s.hintText} numberOfLines={1}>{top.text}{ch!.reasons.length > 1 ? ` · y ${ch!.reasons.length - 1} más` : ''}</Text>
+              </Pressable>
+            ) : null}
+            {open ? (
+              <View style={s.why}>
+                <Text style={s.whyTitle}>
+                  {ch ? (ch.deltaCents === 0 ? 'Igual que el mes anterior' : `${ch.deltaCents > 0 ? 'Mejora' : 'Empeora'} ${formatMoney(Math.abs(ch.deltaCents), cur, { decimals: false })} contra ${formatPeriodShort(addMonths(m.period, -1))}`) : 'Primer mes proyectado'}
+                </Text>
+                {ch?.reasons.map((r) => (
+                  <View key={r.key} style={s.whyRow}>
+                    <Text style={[s.hintArrow, { color: r.deltaCents >= 0 ? colors.positive : colors.negative }]}>{r.deltaCents >= 0 ? '▲' : '▼'}</Text>
+                    <Text style={s.whyText}>{r.text}</Text>
+                    <Text style={[s.whyAmt, { color: r.deltaCents >= 0 ? colors.positive : colors.negative }]}>
+                      {r.deltaCents >= 0 ? '+' : '−'}{formatPlain(Math.abs(r.deltaCents))}
+                    </Text>
+                  </View>
+                ))}
+                {ch && Math.abs(ch.restCents) >= 100_00 ? (
+                  <View style={s.whyRow}>
+                    <Text style={[s.hintArrow, { color: colors.muted }]}>·</Text>
+                    <Text style={[s.whyText, { color: colors.muted }]}>Cambios menores</Text>
+                    <Text style={[s.whyAmt, { color: colors.muted }]}>{ch.restCents >= 0 ? '+' : '−'}{formatPlain(Math.abs(ch.restCents))}</Text>
+                  </View>
+                ) : null}
+                {!ch ? <Text style={s.whyText}>Se compara desde el mes siguiente: el mes en curso está a medias.</Text> : null}
+                <Pressable accessibilityRole="button" onPress={() => router.push(`/mes/${m.period}`)} style={{ alignSelf: 'flex-start', marginTop: 6 }}>
+                  <Text style={s.link}>Ver todos los conceptos del mes ›</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            </View>
           );
         })}
         <View style={s.totalRow}>
@@ -139,7 +204,7 @@ export default function Proyeccion() {
           <Text style={s.small}>El mes incluye importes estimados</Text>
           <Text style={[s.small, { marginLeft: 'auto' }]}>{cur === 'ARS' ? 'En pesos' : 'En dólares'}, sin centavos</Text>
         </View>
-        <Text style={[s.small, { marginTop: 4 }]}>Tocá un mes para ver el detalle de cada concepto.</Text>
+        <Text style={[s.small, { marginTop: 4 }]}>Tocá un mes para ver por qué cambia y el detalle de cada concepto.</Text>
       </View>
 
       <Disclosure
@@ -223,8 +288,25 @@ const s = StyleSheet.create({
   headRow: { flexDirection: 'row', paddingHorizontal: spacing.sm, paddingBottom: 8 },
   th: { fontSize: 11, letterSpacing: 0.4, textTransform: 'uppercase', color: colors.muted, fontWeight: '600' },
   num: { flex: 1.35, textAlign: 'right', alignItems: 'flex-end' },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: spacing.sm, borderRadius: 10, marginVertical: 1 },
+  afford: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.primarySoft, borderRadius: 16,
+    paddingVertical: spacing.md, paddingHorizontal: spacing.lg,
+  },
+  affordIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  affordTitle: { fontSize: 15, fontWeight: '700', color: colors.primary },
+  rowWrap: { borderRadius: 10, marginVertical: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingTop: 10, paddingBottom: 6, paddingHorizontal: spacing.sm },
   rowNeg: { backgroundColor: colors.negativeSoft },
+  rowOpen: { backgroundColor: '#F3F6FA' },
+  hintRow: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: spacing.sm, paddingBottom: 8, marginTop: -2 },
+  hintArrow: { fontSize: 9, width: 10 },
+  hintText: { fontSize: 11, color: colors.muted, flex: 1 },
+  why: { paddingHorizontal: spacing.sm, paddingBottom: spacing.md, gap: 6 },
+  whyTitle: { fontSize: 12, fontWeight: '600', color: colors.text, marginBottom: 2 },
+  whyRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  whyText: { fontSize: 13, color: colors.text, flex: 1 },
+  whyAmt: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  link: { fontSize: 13, color: colors.primary, fontWeight: '600' },
   month: { fontSize: 14, fontWeight: '600', color: colors.text },
   todayTag: { fontSize: 10, color: colors.primary, fontWeight: '600' },
   estDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#E0A526' },
