@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { Text } from './Text';
 import type { CreditCard } from '../domain/types';
 import { Chips } from './components';
 import { colors } from './theme';

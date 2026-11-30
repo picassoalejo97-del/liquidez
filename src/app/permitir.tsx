@@ -1,6 +1,7 @@
 import { router, Stack } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '../ui/Text';
 import { newId } from '../domain/factory';
 import { formatMoney, formatPlain, parseCents } from '../domain/money';
 import { addMonths, capitalize, formatPeriodLong, formatPeriodShort } from '../domain/period';
@@ -11,7 +12,9 @@ import { CardPicker } from '../ui/CardPicker';
 import { MarginSummary } from '../ui/MarginEditor';
 import { Button, Card, Chips, Field, MoneyField, Muted, PeriodPicker, Screen, Title } from '../ui/components';
 import { CURRENCY_OPTIONS } from '../ui/labels';
-import { colors, spacing } from '../ui/theme';
+import { colors, spacing, fonts } from '../ui/theme';
+import { toast } from '../ui/Toast';
+import { success } from '../ui/feedback';
 
 const KIND_OPTIONS: { value: HypoKind; label: string }[] = [
   { value: 'cuotas', label: 'En cuotas' },
@@ -53,9 +56,11 @@ export default function Permitir() {
     if (x.collection === 'installments') upsert('installments', x.item);
     else upsert('fixedExpenses', x.item);
     setSaved(true);
+    toast('Agregado a tus gastos');
+    success();
   };
 
-  const tone = result?.verdict === 'ok' ? { bg: '#E3F4EA', fg: colors.positive, icon: '✓' }
+  const tone = result?.verdict === 'ok' ? { bg: colors.positiveSoft, fg: colors.positive, icon: '✓' }
     : result?.verdict === 'tight' ? { bg: colors.warningSoft, fg: colors.warning, icon: '!' }
       : { bg: colors.negativeSoft, fg: colors.negative, icon: '✕' };
   const months = (ps: string[]) => ps.map(formatPeriodShort).join(', ');
@@ -157,8 +162,8 @@ const s = StyleSheet.create({
   marginBox: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.md, marginTop: spacing.xs },
   verdict: { flexDirection: 'row', gap: spacing.md, borderRadius: 20, padding: spacing.lg },
   icon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  iconText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-  verdictTitle: { fontSize: 18, fontWeight: '700' },
+  iconText: { color: colors.bg, fontWeight: '700', fontSize: 16 },
+  verdictTitle: { fontFamily: fonts.display, fontSize: 18, fontWeight: '700' },
   verdictText: { fontSize: 14, color: colors.text, marginTop: 4, lineHeight: 20 },
   head: { flexDirection: 'row', paddingHorizontal: spacing.sm, paddingBottom: 6 },
   th: { fontSize: 11, letterSpacing: 0.4, textTransform: 'uppercase', color: colors.muted, fontWeight: '600' },
@@ -167,6 +172,6 @@ const s = StyleSheet.create({
   rowNeg: { backgroundColor: colors.negativeSoft },
   rowShort: { backgroundColor: colors.warningSoft },
   shortTag: { fontSize: 11, color: colors.warning, fontWeight: '600' },
-  month: { fontSize: 14, fontWeight: '600', color: colors.text },
+  month: { fontFamily: fonts.display, fontSize: 14, fontWeight: '600', color: colors.text },
   td: { fontSize: 13, fontVariant: ['tabular-nums'] },
 });

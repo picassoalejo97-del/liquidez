@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Switch, View } from 'react-native';
+import { Text } from '../ui/Text';
 import { cardBill, findStatement, guessClosingDay, reconcileInstallments } from '../domain/cards';
 import { newId } from '../domain/factory';
 import { centsToInput, formatMoney, parseCents } from '../domain/money';
@@ -13,6 +14,7 @@ import { useStore } from '../state/store';
 import { MoneyField, Banner, Button, Card, Chips, Divider, Field, Muted, PeriodPicker, Row, Screen, Title } from '../ui/components';
 import { CURRENCY_OPTIONS } from '../ui/labels';
 import { colors, spacing } from '../ui/theme';
+import { goBack } from '../ui/form';
 
 /** Una fila editable de la revisión. */
 interface Draft {
@@ -164,7 +166,7 @@ export default function ImportStatement() {
       undoInstallments: data.installments.filter((i) => i.cardId === target.id),
     };
     saveStatement(statement, r, alreadyPaid);
-    router.back();
+    goBack('Resumen importado');
   };
 
   if (!PDF_IMPORT_AVAILABLE) {

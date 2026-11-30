@@ -1,6 +1,7 @@
 import { router, type Href } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import type { CreditCard } from '../domain/types';
 import { colors, spacing } from './theme';
 
@@ -25,7 +26,7 @@ export function QuickAdd({ cards }: { cards: CreditCard[] }) {
         {open ? (
           <View style={s.menu}>
             {items.filter((i) => i.show !== false).map((i) => (
-              <Pressable key={i.label} accessibilityRole="button" onPress={() => go(i.href)} style={({ pressed }) => [s.item, pressed && { backgroundColor: '#F0F3F7' }]}>
+              <Pressable key={i.label} accessibilityRole="button" onPress={() => go(i.href)} style={({ pressed }) => [s.item, pressed && { backgroundColor: colors.subtle }]}>
                 <Text style={s.itemText}>{i.label}</Text>
               </Pressable>
             ))}
@@ -44,12 +45,12 @@ const s = StyleSheet.create({
   wrap: { position: 'absolute', right: spacing.lg, bottom: spacing.lg, alignItems: 'flex-end', gap: spacing.sm },
   fab: {
     width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 5,
+    shadowColor: colors.shadow, shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 5,
   },
-  fabText: { color: '#fff', fontSize: 30, marginTop: -2 },
+  fabText: { color: colors.onPrimary, fontSize: 30, marginTop: -2 },
   menu: {
     backgroundColor: colors.card, borderRadius: 12, paddingVertical: 4, minWidth: 210, borderWidth: 1, borderColor: colors.border,
-    shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6,
+    shadowColor: colors.shadow, shadowOpacity: 0.15, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6,
   },
   item: { paddingVertical: 12, paddingHorizontal: spacing.md },
   itemText: { fontSize: 15, color: colors.text },

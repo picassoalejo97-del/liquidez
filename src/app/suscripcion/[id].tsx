@@ -56,7 +56,7 @@ export default function SubscriptionForm() {
   };
 
   return (
-    <Screen>
+    <Screen footer={<FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('cardSubscriptions', existing.id) : undefined} />}>
       <Stack.Screen options={{ title: existing ? 'Editar suscripción' : 'Nueva suscripción' }} />
       <Card>
         <CardPicker cards={cards} value={cardId} onChange={setCardId} error={errors.card} />
@@ -82,7 +82,6 @@ export default function SubscriptionForm() {
             percentHint="Ej.: un servicio que sube 15% cada 3 meses." />
         </Card>
       ) : null}
-      <FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('cardSubscriptions', existing.id) : undefined} />
     </Screen>
   );
 }

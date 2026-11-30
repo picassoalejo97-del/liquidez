@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../../ui/Text';
 import { CARD_FX_DEFAULT } from '../../domain/assumptions';
 import { chargePaymentPeriod, upcomingBills, type CardBill } from '../../domain/cards';
 import { newId } from '../../domain/factory';

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Text } from './Text';
 import { authErrorMessage, useAuth } from '../state/auth';
 import { useStore } from '../state/store';
 import { Button, Muted, Title, styles as s } from './components';
@@ -9,7 +10,10 @@ import { colors, spacing } from './theme';
  * Botón "Salir" del encabezado. Pide confirmación y, antes de cerrar la sesión,
  * sube los cambios pendientes; si no puede (sin conexión), avisa que se perderían.
  */
-export function SignOutButton() {
+export function SignOutButton({ trigger }: {
+  /** Disparador propio (p. ej. una opción de menú); por defecto, el texto "Salir". */
+  trigger?: (open: () => void) => React.ReactNode;
+} = {}) {
   const { session, signOut } = useAuth();
   const { prepareSignOut } = useStore();
   const [open, setOpen] = useState(false);
@@ -42,16 +46,18 @@ export function SignOutButton() {
 
   return (
     <>
-      <Pressable
-        onPress={() => setOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel="Cerrar sesión"
-        style={({ pressed }) => ({ paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, opacity: pressed ? 0.6 : 1 })}
-      >
-        <Text style={{ color: colors.primary, fontSize: 15, fontWeight: '600' }}>Salir</Text>
-      </Pressable>
+      {trigger ? trigger(() => setOpen(true)) : (
+        <Pressable
+          onPress={() => setOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar sesión"
+          style={({ pressed }) => ({ paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, opacity: pressed ? 0.6 : 1 })}
+        >
+          <Text style={{ color: colors.primary, fontSize: 15, fontWeight: '600' }}>Salir</Text>
+        </Pressable>
+      )}
       <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', padding: spacing.lg }}>
+        <View style={{ flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', padding: spacing.lg }}>
           <View style={[s.card, { maxWidth: 420, width: '100%', alignSelf: 'center' }]}>
             <Title>Cerrar sesión</Title>
             <Muted>{session?.user.email}</Muted>

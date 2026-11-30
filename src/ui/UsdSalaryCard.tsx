@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from './Text';
 import { fxChoiceLabel } from '../domain/assumptions';
 import { formatMoney, formatNumber } from '../domain/money';
 import { formatPeriodLong } from '../domain/period';

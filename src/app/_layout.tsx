@@ -7,7 +7,11 @@ import { AuthProvider, useAuth } from '../state/auth';
 import { StoreProvider, useStore } from '../state/store';
 import { AuthScreen, NewPasswordScreen } from '../ui/auth/AuthScreen';
 import { Banner, Button, Card, Loading, Muted, Screen, Title } from '../ui/components';
-import { colors } from '../ui/theme';
+import { colors, headerTitleStyle, isDark } from '../ui/theme';
+import { useFonts } from 'expo-font';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, SpaceGrotesk_500Medium, SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold } from '../ui/Text';
+import { ToastHost } from '../ui/Toast';
+
 
 function DataGate({ children }: { children: React.ReactNode }) {
   const { status, error, retryLoad } = useStore();
@@ -45,7 +49,7 @@ function SyncBanner() {
 
 function AppStack() {
   return (
-    <Stack screenOptions={{ headerTintColor: colors.primary, headerTitleStyle: { color: colors.text }, contentStyle: { backgroundColor: colors.bg } }}>
+    <Stack screenOptions={{ headerTintColor: colors.primary, headerTitleStyle, headerStyle: { backgroundColor: colors.card }, headerShadowVisible: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Inicio' }} />
       <Stack.Screen name="ingreso/[id]" options={{ title: 'Ingreso' }} />
       <Stack.Screen name="gasto/[id]" options={{ title: 'Gasto fijo' }} />
@@ -71,7 +75,7 @@ function AppStack() {
 
 function Root() {
   const { status, session, recovering } = useAuth();
-  if (status === 'loading') return <Loading text="Abriendo Liquidez…" />;
+  if (status === 'loading') return <Loading text="Abriendo LIQUI…" />;
   if (recovering) return <NewPasswordScreen />;
   if (status === 'signed-out' || !session) return <AuthScreen />;
   return (
@@ -99,9 +103,14 @@ function NotConfigured() {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, SpaceGrotesk_500Medium, SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold,
+  });
+  // Si las fuentes no cargan, se sigue con las del sistema.
+  if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   return (
-    <>
-      <StatusBar style="dark" />
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       {isCloudConfigured ? (
         <AuthProvider>
           <Root />
@@ -109,6 +118,7 @@ export default function RootLayout() {
       ) : (
         <NotConfigured />
       )}
-    </>
+      <ToastHost />
+    </View>
   );
 }

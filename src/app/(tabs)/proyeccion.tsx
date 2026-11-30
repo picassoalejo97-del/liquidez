@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../../ui/Text';
 import { fxChoiceLabel } from '../../domain/assumptions';
 import { effectiveInflationPct } from '../../domain/inflation';
 import { formatMoney, formatNumber, formatPlain, parseDecimal } from '../../domain/money';
@@ -14,7 +15,8 @@ import { Disclosure } from '../../ui/Disclosure';
 import { MarginSummary } from '../../ui/MarginEditor';
 import { marginLabel, monthHealth } from '../../domain/margin';
 import { RangeBar } from '../../ui/RangeBar';
-import { colors, spacing } from '../../ui/theme';
+import { animateNext } from '../../ui/feedback';
+import { colors, spacing, fonts } from '../../ui/theme';
 
 const hasEstimates = (m: MonthProjection, cur: 'ARS' | 'USD') =>
   m.totals[cur].incomeByStatus.estimated + m.totals[cur].expenseByStatus.estimated > 0;
@@ -80,7 +82,7 @@ export default function Proyeccion() {
           <Stat label="Promedio / mes" value={fmt(Math.round(total.result / n))} color={total.result < 0 ? colors.negative : colors.text} />
         </View>
         <View style={s.heroFoot}>
-          <View style={[s.chip, { backgroundColor: negatives.length ? colors.negativeSoft : '#E3F4EA' }]}>
+          <View style={[s.chip, { backgroundColor: negatives.length ? colors.negativeSoft : colors.positiveSoft }]}>
             <Text style={[s.chipText, { color: negatives.length ? colors.negative : colors.positive }]}>
               {negatives.length
                 ? `${negatives.length} ${negatives.length === 1 ? 'mes' : 'meses'} en negativo`
@@ -136,7 +138,7 @@ export default function Proyeccion() {
           return (
             <View key={m.period} style={[s.rowWrap, neg && s.rowNeg, !neg && monthHealth(data.settings, m, cur) === 'tight' && s.rowShort, open && s.rowOpen]}>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${formatPeriodShort(m.period)}: ver por qué cambia`}
-              onPress={() => setOpenMonth(open ? null : m.period)}
+              onPress={() => { animateNext(); setOpenMonth(open ? null : m.period); }}
               style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}>
               <View style={{ flex: 1.1, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                 <Text style={[s.month, past && { color: colors.muted }]}>{capitalize(formatPeriodShort(m.period))}</Text>
@@ -158,7 +160,7 @@ export default function Proyeccion() {
               ) : null}
             </Pressable>
             {top && !open ? (
-              <Pressable onPress={() => setOpenMonth(m.period)} style={s.hintRow}>
+              <Pressable onPress={() => { animateNext(); setOpenMonth(m.period); }} style={s.hintRow}>
                 <Text style={[s.hintArrow, { color: top.deltaCents >= 0 ? colors.positive : colors.negative }]}>{top.deltaCents >= 0 ? '▲' : '▼'}</Text>
                 <Text style={s.hintText} numberOfLines={1}>{top.text}{ch!.reasons.length > 1 ? ` · y ${ch!.reasons.length - 1} más` : ''}</Text>
               </Pressable>
@@ -288,10 +290,10 @@ const s = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
   },
   overline: { fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase', color: colors.muted, fontWeight: '600' },
-  heroValue: { fontSize: 32, fontWeight: '700', marginTop: 2, fontVariant: ['tabular-nums'] },
+  heroValue: { fontFamily: fonts.display, fontSize: 32, fontWeight: '700', marginTop: 2, fontVariant: ['tabular-nums'] },
   stats: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.md },
   statLabel: { fontSize: 12, color: colors.muted },
-  statValue: { fontSize: 15, fontWeight: '600', marginTop: 2, fontVariant: ['tabular-nums'] },
+  statValue: { fontFamily: fonts.display, fontSize: 15, fontWeight: '600', marginTop: 2, fontVariant: ['tabular-nums'] },
   heroFoot: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: spacing.md },
   chip: { borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
   chipText: { fontSize: 12, fontWeight: '600' },
@@ -313,7 +315,7 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingTop: 10, paddingBottom: 6, paddingHorizontal: spacing.sm },
   rowNeg: { backgroundColor: colors.negativeSoft },
   rowShort: { backgroundColor: colors.warningSoft },
-  rowOpen: { backgroundColor: '#F3F6FA' },
+  rowOpen: { backgroundColor: colors.subtle },
   hintRow: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: spacing.sm, paddingBottom: 8, marginTop: -2 },
   hintArrow: { fontSize: 9, width: 10 },
   hintText: { fontSize: 11, color: colors.muted, flex: 1 },
@@ -323,18 +325,18 @@ const s = StyleSheet.create({
   whyText: { fontSize: 13, color: colors.text, flex: 1 },
   whyAmt: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
   link: { fontSize: 13, color: colors.primary, fontWeight: '600' },
-  month: { fontSize: 14, fontWeight: '600', color: colors.text },
+  month: { fontFamily: fonts.display, fontSize: 14, fontWeight: '600', color: colors.text },
   todayTag: { fontSize: 10, color: colors.primary, fontWeight: '600' },
-  estDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#E0A526' },
+  estDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.estimated },
   td: { fontSize: 13, fontVariant: ['tabular-nums'] },
-  result: { fontWeight: '700' },
+  result: { fontFamily: fonts.display, fontWeight: '700' },
   barTrack: { width: '100%', height: 3, marginTop: 4, alignItems: 'flex-end' },
   bar: { height: 3, borderRadius: 2, opacity: 0.55 },
   totalRow: {
     flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: spacing.sm,
     borderTopWidth: 1, borderTopColor: colors.border, marginTop: 4,
   },
-  totalNum: { fontWeight: '700', color: colors.text },
+  totalNum: { fontFamily: fonts.display, fontWeight: '700', color: colors.text },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.sm, marginTop: spacing.sm },
   small: { fontSize: 11, color: colors.muted },
   body: { color: colors.text, fontSize: 14, lineHeight: 20 },

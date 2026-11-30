@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../../ui/Text';
 import { formatMoney, formatNumber } from '../../domain/money';
 import { capitalize, formatPeriodLong } from '../../domain/period';
 import type { ProjectionLine } from '../../domain/types';

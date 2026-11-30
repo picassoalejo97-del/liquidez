@@ -1,16 +1,26 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from './Text';
 import { parseCents, parseDecimal } from '../domain/money';
 import { Button, Muted } from './components';
 import { colors, spacing } from './theme';
+import { toast } from './Toast';
+import { success } from './feedback';
 
 export const isNew = (id: string | undefined) => !id || id === 'nuevo';
 
-/** Volver a la pantalla anterior; si no hay (se entró con un enlace directo), a Inicio. */
-export function goBack() {
+/**
+ * Volver a la pantalla anterior (si se entró con un enlace directo, a Inicio) y
+ * avisar brevemente que se guardó.
+ */
+export function goBack(message: string | null = 'Guardado') {
   if (router.canGoBack()) router.back();
   else router.replace('/');
+  if (message) {
+    toast(message);
+    success();
+  }
 }
 
 /** Botones Guardar / Eliminar (con confirmación en dos pasos, que funciona igual en iOS, Android y web). */
@@ -36,7 +46,7 @@ export function FormActions({ onSave, onDelete, saveLabel = 'Guardar', errors, l
         confirm ? (
           <>
             <Muted>¿Seguro? Se eliminará y dejará de contarse en la proyección.</Muted>
-            <Button variant="danger" title="Sí, eliminar" onPress={() => { onDelete(); goBack(); }} />
+            <Button variant="danger" title="Sí, eliminar" onPress={() => { onDelete(); goBack('Eliminado'); }} />
             <Button variant="ghost" title="Cancelar" onPress={() => setConfirm(false)} />
           </>
         ) : (

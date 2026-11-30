@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from './Text';
 import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { formatCompact } from '../domain/money';
 import { formatPeriodShort, monthInitial, parsePeriod } from '../domain/period';
@@ -16,8 +17,10 @@ const PAD_LEFT = 44;
  * borde punteado incluyen importes estimados. Línea: saldo acumulado, desde el mes
  * en curso (los meses pasados no tienen saldo). Una línea vertical marca "hoy".
  */
-export function LiquidityChart({ months, currency, onSelect, todayPeriod, showBalance = false }: {
+export function LiquidityChart({ months, currency, onSelect, todayPeriod, showBalance = false, isShort }: {
   months: MonthProjection[]; currency: Currency; onSelect?: (p: Period) => void; todayPeriod?: Period; showBalance?: boolean;
+  /** Meses positivos pero por debajo del margen de seguridad (se pintan en ámbar). */
+  isShort?: (m: MonthProjection) => boolean;
 }) {
   const [width, setWidth] = useState(0);
   const results = months.map((m) => m.totals[currency].result);
@@ -32,7 +35,8 @@ export function LiquidityChart({ months, currency, onSelect, todayPeriod, showBa
   const y = (v: number) => PAD_TOP + ((max - v) / range) * plotH;
   const plotW = Math.max(0, width - PAD_LEFT - 4);
   const slot = plotW / Math.max(1, months.length);
-  const barW = Math.max(4, slot * 0.6);
+  const barW = Math.max(4, slot * 0.62);
+  const anyShort = !!isShort && months.some((m) => m.totals[currency].result >= 0 && isShort(m));
   const x = (i: number) => PAD_LEFT + slot * i + slot / 2;
   // Con muchos meses, etiquetar cada tantos (y siempre enero con el año).
   const labelStep = Math.max(1, Math.ceil(months.length / 12));
@@ -49,13 +53,13 @@ export function LiquidityChart({ months, currency, onSelect, todayPeriod, showBa
           <Svg width={width} height={HEIGHT}>
             {[max, (max + min) / 2, min].map((v, i) => (
               <React.Fragment key={i}>
-                <Line x1={PAD_LEFT} x2={width} y1={y(v)} y2={y(v)} stroke={colors.border} strokeWidth={1} />
+                <Line x1={PAD_LEFT} x2={width} y1={y(v)} y2={y(v)} stroke={colors.line} strokeWidth={1} />
                 <SvgText x={PAD_LEFT - 6} y={y(v) + 4} fontSize={10} fill={colors.muted} textAnchor="end">
                   {formatCompact(v)}
                 </SvgText>
               </React.Fragment>
             ))}
-            <Line x1={PAD_LEFT} x2={width} y1={y(0)} y2={y(0)} stroke={colors.muted} strokeWidth={1} />
+            <Line x1={PAD_LEFT} x2={width} y1={y(0)} y2={y(0)} stroke={colors.border} strokeWidth={1.5} />
             {todayIndex > 0 ? (
               <>
                 <Line x1={x(todayIndex) - slot / 2} x2={x(todayIndex) - slot / 2} y1={PAD_TOP - 6} y2={HEIGHT - PAD_BOTTOM} stroke={colors.primary} strokeWidth={1} strokeDasharray="4,3" />
@@ -68,7 +72,8 @@ export function LiquidityChart({ months, currency, onSelect, todayPeriod, showBa
               const h = Math.max(1, Math.abs(y(r) - y(0)));
               const t = m.totals[currency];
               const hasEstimate = t.incomeByStatus.estimated + t.expenseByStatus.estimated > 0;
-              const color = r < 0 ? colors.negative : colors.positive;
+              const short = r >= 0 && !!isShort && isShort(m);
+              const color = r < 0 ? colors.negative : short ? colors.estimated : colors.accent;
               return (
                 <Rect
                   key={m.period}
@@ -76,9 +81,9 @@ export function LiquidityChart({ months, currency, onSelect, todayPeriod, showBa
                   y={top}
                   width={barW}
                   height={h}
-                  rx={2}
+                  rx={Math.min(6, barW / 3)}
                   fill={color}
-                  fillOpacity={hasEstimate ? 0.45 : 0.9}
+                  fillOpacity={hasEstimate ? 0.5 : 0.95}
                   stroke={color}
                   strokeDasharray={hasEstimate ? '3,2' : undefined}
                   strokeWidth={hasEstimate ? 1 : 0}
@@ -116,9 +121,10 @@ export function LiquidityChart({ months, currency, onSelect, todayPeriod, showBa
         <View style={{ height: HEIGHT }} />
       )}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 4 }}>
-        <Legend color={colors.positive} label="Resultado mensual" />
+        <Legend color={colors.accent} label="Resultado mensual" />
+        {anyShort ? <Legend color={colors.estimated} label="Queda corto" /> : null}
         {hasBalance ? <Legend color={colors.primary} label="Saldo acumulado" line /> : null}
-        <Legend color={colors.positive} label="Incluye estimaciones" faded />
+        <Legend color={colors.accent} label="Incluye estimaciones" faded />
       </View>
     </View>
   );

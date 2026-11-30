@@ -1,5 +1,6 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from './Text';
 import { formatMoney } from '../domain/money';
 import type { Currency, StatusBreakdown, ValueStatus } from '../domain/types';
 import { colors, statusStyle } from './theme';

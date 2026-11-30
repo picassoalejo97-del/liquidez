@@ -62,7 +62,7 @@ export default function InstallmentForm() {
   };
 
   return (
-    <Screen>
+    <Screen footer={<FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('installments', existing.id) : undefined} />}>
       <Stack.Screen options={{ title: existing ? 'Editar compra en cuotas' : 'Nueva compra en cuotas' }} />
       <Card>
         <Field label="Descripción" value={description} onChangeText={setDescription} placeholder="Ej: Heladera" error={errors.description} />
@@ -93,7 +93,6 @@ export default function InstallmentForm() {
           </Muted>
         ) : null}
       </Card>
-      <FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('installments', existing.id) : undefined} />
     </Screen>
   );
 }

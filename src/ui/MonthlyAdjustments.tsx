@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, Switch, View } from 'react-native';
+import { Text } from './Text';
 import { centsToInput, formatMoney, parseCents } from '../domain/money';
 import { formatPeriodLong, formatPeriodShort } from '../domain/period';
 import type { AmountChange, Currency, MonthOverride, Period } from '../domain/types';
@@ -70,7 +71,7 @@ export function MonthlyAdjustments({ itemId, currency, overrides, amountChanges,
         const hasOv = !!overrides[period];
         const hasChange = amountChanges?.some((c) => c.from === period);
         return (
-          <Pressable key={period} onPress={() => open(period, line?.originalCents ?? 0)} style={({ pressed }) => [s.listItem, pressed && { backgroundColor: '#F0F3F7' }]}>
+          <Pressable key={period} onPress={() => open(period, line?.originalCents ?? 0)} style={({ pressed }) => [s.listItem, pressed && { backgroundColor: colors.subtle }]}>
             <View style={{ flex: 1 }}>
               <Text style={[s.listTitle, { textTransform: 'capitalize' }]}>{formatPeriodShort(period)}</Text>
               <Text style={s.listSubtitle} numberOfLines={2}>
@@ -88,7 +89,7 @@ export function MonthlyAdjustments({ itemId, currency, overrides, amountChanges,
       })}
 
       <Modal visible={editing !== null} transparent animationType="fade" onRequestClose={() => setEditing(null)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', padding: spacing.lg }}>
+        <View style={{ flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', padding: spacing.lg }}>
           <View style={[s.card, { maxWidth: 480, width: '100%', alignSelf: 'center' }]}>
             {editing ? (
               <>

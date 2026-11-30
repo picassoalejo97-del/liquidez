@@ -1,10 +1,13 @@
 import { router, Stack } from 'expo-router';
 import React from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
+import { Text } from '../ui/Text';
 import { formatPeriodLong } from '../domain/period';
 import { monthItems, type DatedItem } from '../domain/today';
 import { useStore } from '../state/store';
-import { Banner, Card, DemoBadge, Money, Muted, Row, Screen, Title, styles as s } from '../ui/components';
+import { Banner, Card, DemoBadge, IconBubble, Money, Muted, Row, Screen, Title, styles as s } from '../ui/components';
+import { lineIcon } from '../ui/icons';
+import { tap } from '../ui/feedback';
 import { ITEM_ROUTE, ITEM_TYPE_LABEL } from '../ui/labels';
 import { colors, spacing } from '../ui/theme';
 
@@ -24,6 +27,7 @@ export default function ThisMonth() {
 
   const row = (i: DatedItem, verb: string) => (
     <View key={`${i.key}-${i.line.currency}`} style={[s.listItem, { gap: spacing.sm }]}>
+      <IconBubble name={lineIcon(i.line, data).icon} tone={i.line.paid ? 'gray' : lineIcon(i.line, data).tone} />
       <Pressable style={{ flex: 1 }} onPress={() => router.push(`${ITEM_ROUTE[i.line.itemType]}/${i.line.itemId}`)}>
         <Row style={{ justifyContent: 'flex-start', gap: 6, flexWrap: 'wrap' }}>
           <Text style={[s.listTitle, i.line.paid ? { color: colors.muted, textDecorationLine: 'line-through' } : null]}>{i.line.name}</Text>
@@ -33,8 +37,8 @@ export default function ThisMonth() {
           {ITEM_TYPE_LABEL[i.line.itemType]}{i.day ? (i.day < todayDay && !i.line.paid ? ` · venció el ${i.day}` : ` · vence el ${i.day}`) : ''}{i.line.paid ? ` · ${verb}` : ''}
         </Text>
       </Pressable>
-      <Money cents={i.amountCents} currency={cur} style={i.line.paid ? { color: colors.muted } : undefined} />
-      <Switch value={!!i.line.paid} onValueChange={() => togglePaid(month.period, i.key)} accessibilityLabel={`${i.line.name}: ${verb}`} />
+      <Money cents={i.amountCents} currency={cur} decimals={false} style={i.line.paid ? { color: colors.muted } : undefined} />
+      <Switch value={!!i.line.paid} onValueChange={() => { tap(); togglePaid(month.period, i.key); }} trackColor={{ true: colors.primary, false: colors.segment }} accessibilityLabel={`${i.line.name}: ${verb}`} />
     </View>
   );
 

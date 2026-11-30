@@ -1,12 +1,14 @@
 import { router, Stack } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
+import { Text } from '../ui/Text';
 import { centsToInput, formatMoney, parseCents } from '../domain/money';
 import { overdueUnpaid } from '../domain/today';
 import { useStore } from '../state/store';
 import { Banner, Button, Card, Divider, MoneyField, Muted, Row, Screen, Title } from '../ui/components';
 import { BALANCE_KIND_LABEL } from '../ui/labels';
 import { colors, spacing } from '../ui/theme';
+import { goBack } from '../ui/form';
 
 /** Actualizar todos los saldos de una vez (y marcar lo que ya se pagó). */
 export default function UpdateBalances() {
@@ -37,8 +39,7 @@ export default function UpdateBalances() {
     const now = new Date().toISOString();
     for (const { b, cents } of parsed) upsert('balances', { ...b, amountCents: cents!, updatedAt: now });
     for (const i of overdue) if (paid[i.key]) togglePaid(i.period, i.key);
-    if (router.canGoBack()) router.back();
-    else router.replace('/');
+    goBack('Saldos actualizados');
   };
 
   return (

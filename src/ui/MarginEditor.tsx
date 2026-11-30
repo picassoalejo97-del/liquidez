@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from './Text';
 import { DEFAULT_MARGIN, marginLabel, marginOf } from '../domain/margin';
 import { centsToInput, formatNumber, parseCents, parseDecimal } from '../domain/money';
 import { useStore } from '../state/store';

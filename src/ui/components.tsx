@@ -1,15 +1,55 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { Text, TextInput } from './Text';
 import { formatAmountInput, formatMoney } from '../domain/money';
 import { addMonths, formatPeriodLong } from '../domain/period';
 import type { Cents, Currency, Period, ValueStatus } from '../domain/types';
-import { colors, radius, spacing, statusStyle } from './theme';
+import { colors, fonts, radius, spacing, statusStyle } from './theme';
+import Feather from '@expo/vector-icons/Feather';
 
-export function Screen({ children }: { children: React.ReactNode }) {
+export type IconName = React.ComponentProps<typeof Feather>['name'];
+export type Tone = 'brand' | 'amber' | 'violet' | 'indigo' | 'green' | 'red' | 'gray';
+
+const TONES: Record<Tone, { bg: string; fg: string }> = {
+  brand: { bg: colors.primarySoft, fg: colors.primary },
+  amber: { bg: colors.warningSoft, fg: colors.warning },
+  violet: { bg: colors.violetSoft, fg: colors.violet },
+  indigo: { bg: colors.indigoSoft, fg: colors.indigo },
+  green: { bg: colors.positiveSoft, fg: colors.positive },
+  red: { bg: colors.negativeSoft, fg: colors.negative },
+  gray: { bg: colors.subtle, fg: colors.muted },
+};
+
+/** Ícono de línea (Feather). */
+export function Icon({ name, size = 20, color = colors.text }: { name: IconName; size?: number; color?: string }) {
+  return <Feather name={name} size={size} color={color} />;
+}
+
+/** Ícono dentro de un cuadrado suave del color de su categoría. */
+export function IconBubble({ name, tone = 'brand', size = 40 }: { name: IconName; tone?: Tone; size?: number }) {
+  const t = TONES[tone];
   return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.3, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Feather name={name} size={Math.round(size * 0.48)} color={t.fg} />
+    </View>
+  );
+}
+
+/** Pantalla con desplazamiento. `footer`: acciones fijas abajo (p. ej. Guardar). */
+export function Screen({ children, footer }: { children: React.ReactNode; footer?: React.ReactNode }) {
+  const scroll = (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
       {children}
     </ScrollView>
+  );
+  if (!footer) return scroll;
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {scroll}
+      <View style={styles.footer}>
+        <View style={styles.footerInner}>{footer}</View>
+      </View>
+    </View>
   );
 }
 
@@ -45,9 +85,9 @@ export function Button({
   title, onPress, variant = 'primary', small, disabled,
 }: { title: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'danger' | 'ghost'; small?: boolean; disabled?: boolean }) {
   const v = {
-    primary: { bg: colors.primary, fg: '#fff', border: colors.primary },
-    secondary: { bg: colors.card, fg: colors.primary, border: colors.primary },
-    danger: { bg: colors.card, fg: colors.negative, border: colors.negative },
+    primary: { bg: colors.primary, fg: colors.onPrimary, border: colors.primary },
+    secondary: { bg: colors.primarySoft, fg: colors.primary, border: colors.primarySoft },
+    danger: { bg: colors.negativeSoft, fg: colors.negative, border: colors.negativeSoft },
     ghost: { bg: 'transparent', fg: colors.primary, border: 'transparent' },
   }[variant];
   return (
@@ -70,7 +110,7 @@ export function Field({ label, hint, error, ...props }: TextInputProps & { label
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput placeholderTextColor="#98A2AE" style={[styles.input, error ? { borderColor: colors.negative } : null]} {...props} />
+      <TextInput placeholderTextColor={colors.muted} style={[styles.input, error ? { borderColor: colors.negative } : null]} {...props} />
       {error ? <Text style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
@@ -93,6 +133,27 @@ export function MoneyField({ value, onChangeText, allowNegative, ...props }: Omi
 export function Chips<T extends string>({
   label, options, value, onChange, hint,
 }: { label?: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; hint?: string }) {
+  // Dos o tres opciones cortas: control segmentado.
+  const segmented = options.length <= 3 && options.every((o) => o.label.length <= 22);
+  if (segmented) {
+    return (
+      <View style={styles.field}>
+        {label ? <Text style={styles.label}>{label}</Text> : null}
+        <View style={styles.segment} accessibilityRole="radiogroup">
+          {options.map((o) => {
+            const active = o.value === value;
+            return (
+              <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ selected: active }} onPress={() => onChange(o.value)}
+                style={[styles.segBtn, active && styles.segActive]}>
+                <Text style={[styles.segText, active && styles.segTextActive]} numberOfLines={1}>{o.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      </View>
+    );
+  }
   return (
     <View style={styles.field}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
@@ -188,8 +249,8 @@ export function StatusBadge({ status }: { status: ValueStatus }) {
 
 export function DemoBadge() {
   return (
-    <View style={[styles.badge, { backgroundColor: '#EEE6FA' }]}>
-      <Text style={[styles.badgeText, { color: '#5B3A99' }]}>Demo</Text>
+    <View style={[styles.badge, { backgroundColor: colors.violetSoft }]}>
+      <Text style={[styles.badgeText, { color: colors.violet }]}>Demo</Text>
     </View>
   );
 }
@@ -215,9 +276,10 @@ export function Banner({ tone = 'info', children, action }: { tone?: 'info' | 'w
   );
 }
 
-export function EmptyState({ title, text, action }: { title: string; text: string; action?: React.ReactNode }) {
+export function EmptyState({ title, text, action, icon }: { title: string; text: string; action?: React.ReactNode; icon?: IconName }) {
   return (
     <Card style={{ alignItems: 'center', paddingVertical: spacing.xl }}>
+      {icon ? <View style={{ marginBottom: spacing.md }}><IconBubble name={icon} size={56} /></View> : null}
       <Text style={[styles.title, { textAlign: 'center' }]}>{title}</Text>
       <Muted style={{ textAlign: 'center', marginTop: spacing.xs, marginBottom: spacing.md }}>{text}</Muted>
       {action}
@@ -235,10 +297,11 @@ export function Loading({ text = 'Cargando…' }: { text?: string }) {
 }
 
 export function ListItem({
-  title, subtitle, right, onPress, badges,
-}: { title: string; subtitle?: string; right?: React.ReactNode; onPress?: () => void; badges?: React.ReactNode }) {
+  title, subtitle, right, onPress, badges, icon, tone,
+}: { title: string; subtitle?: string; right?: React.ReactNode; onPress?: () => void; badges?: React.ReactNode; icon?: IconName; tone?: Tone }) {
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [styles.listItem, pressed && { backgroundColor: '#F0F3F7' }]}>
+    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [styles.listItem, pressed && { backgroundColor: colors.subtle }]}>
+      {icon ? <View style={{ marginRight: spacing.md }}><IconBubble name={icon} tone={tone} /></View> : null}
       <View style={{ flex: 1, paddingRight: spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
           <Text style={styles.listTitle}>{title}</Text>
@@ -257,37 +320,44 @@ export function Divider() {
 
 export const styles = StyleSheet.create({
   screen: { padding: spacing.lg, paddingBottom: 48, gap: spacing.md, maxWidth: 720, width: '100%', alignSelf: 'center' },
-  card: { backgroundColor: colors.card, borderRadius: radius, padding: spacing.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  footer: { backgroundColor: colors.card, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md },
+  footerInner: { maxWidth: 720, width: '100%', alignSelf: 'center' },
+  card: { backgroundColor: colors.card, borderRadius: 20, padding: spacing.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm },
-  title: { fontSize: 17, fontWeight: '700', color: colors.text },
+  title: { fontSize: 18, fontWeight: '600', color: colors.text, fontFamily: fonts.display },
   muted: { color: colors.muted, fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  button: { borderRadius: 10, paddingVertical: 12, paddingHorizontal: 16, alignItems: 'center', borderWidth: 1 },
-  buttonSmall: { paddingVertical: 6, paddingHorizontal: 10 },
+  button: { borderRadius: 14, minHeight: 48, paddingVertical: 12, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  buttonSmall: { minHeight: 36, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 11 },
   buttonText: { fontSize: 16, fontWeight: '600' },
   field: { marginBottom: spacing.md },
   label: { fontSize: 14, fontWeight: '600', color: colors.text, marginBottom: 6 },
-  input: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, backgroundColor: '#fff', color: colors.text },
+  input: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, backgroundColor: colors.card, color: colors.text },
+  segment: { flexDirection: 'row', backgroundColor: colors.segment, borderRadius: 999, padding: 3, alignSelf: 'flex-start', maxWidth: '100%' },
+  segBtn: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, flexShrink: 1 },
+  segActive: { backgroundColor: colors.card, shadowColor: colors.shadow, shadowOpacity: 0.1, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
+  segText: { fontSize: 14, color: colors.muted, fontWeight: '600' },
+  segTextActive: { color: colors.text },
   hint: { fontSize: 13, color: colors.muted, marginTop: 4 },
   error: { fontSize: 13, color: colors.negative, marginTop: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: '#fff' },
+  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { color: colors.text, fontSize: 14 },
-  chipTextActive: { color: '#fff', fontWeight: '600' },
+  chipTextActive: { color: colors.onPrimary, fontWeight: '600' },
   periodRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  periodBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  periodBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card },
   periodArrow: { fontSize: 22, color: colors.primary, marginTop: -2 },
   periodPress: { paddingVertical: 8, borderRadius: 8 },
-  monthGrid: { marginTop: spacing.sm, padding: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius, backgroundColor: '#fff' },
+  monthGrid: { marginTop: spacing.sm, padding: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius, backgroundColor: colors.card },
   monthCells: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  monthCell: { width: '23%', flexGrow: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: '#fff' },
+  monthCell: { width: '23%', flexGrow: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
   periodText: { fontSize: 16, minWidth: 140, textAlign: 'center', color: colors.text, textTransform: 'capitalize' },
   badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
   badgeText: { fontSize: 12, fontWeight: '600' },
-  money: { fontSize: 15, fontWeight: '600', color: colors.text, fontVariant: ['tabular-nums'] },
+  money: { fontSize: 15, fontWeight: '600', color: colors.text, fontVariant: ['tabular-nums'], fontFamily: fonts.display },
   banner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.md, borderRadius: radius },
-  listItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  listItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   listTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
   listSubtitle: { fontSize: 13, color: colors.muted, marginTop: 2 },
 });

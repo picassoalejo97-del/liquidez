@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../Text';
 import { authErrorMessage, useAuth } from '../../state/auth';
 import { Banner, Button, Card, Field, Muted, Screen, Title } from '../components';
-import { colors, spacing } from '../theme';
+import { colors, spacing, fonts } from '../theme';
+import { LogoMark } from '../Logo';
 
 type Mode = 'login' | 'signup' | 'reset';
 
@@ -63,8 +65,10 @@ export function AuthScreen() {
   return (
     <Screen>
       <View style={{ alignItems: 'center', marginTop: spacing.xl, marginBottom: spacing.md }}>
-        <Text style={{ fontSize: 28, fontWeight: '800', color: colors.primary }}>Liquidez</Text>
-        <Muted style={{ textAlign: 'center', marginTop: 4 }}>Tu proyección de ingresos y gastos para los próximos 12 meses.</Muted>
+        <LogoMark size={64} />
+        <Text style={{ fontFamily: fonts.display, fontSize: 34, fontWeight: '700', letterSpacing: 1, color: colors.text, marginTop: spacing.md }}>LIQUI</Text>
+        <Text style={{ fontFamily: fonts.display, fontSize: 18, fontWeight: '500', color: colors.primary, marginTop: 2 }}>Tu plata, mes a mes. Sin sorpresas.</Text>
+        <Muted style={{ textAlign: 'center', marginTop: 6 }}>Cuánto te queda hasta cobrar y cómo vienen los próximos meses.</Muted>
       </View>
       {notice ? <Banner tone="info">{notice}</Banner> : null}
       <Card>

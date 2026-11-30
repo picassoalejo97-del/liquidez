@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Switch, View } from 'react-native';
+import { Text } from '../../ui/Text';
 import { agreementFactor } from '../../domain/assumptions';
 import { newId } from '../../domain/factory';
 import { formatNumber, numberToInput, parseDecimal } from '../../domain/money';
@@ -66,7 +67,7 @@ export default function AgreementForm() {
   const usedBy = existing ? data.incomes.filter((i) => i.update.type === 'agreement' && i.update.agreementId === existing.id) : [];
 
   return (
-    <Screen>
+    <Screen footer={<FormActions onSave={save} onDelete={existing ? () => { for (const inc of usedBy) upsert('incomes', { ...inc, update: { type: 'none' } }); remove('agreements', existing.id); } : undefined} />}>
       <Stack.Screen options={{ title: existing ? 'Editar convenio' : 'Nuevo convenio' }} />
       <Banner tone="info">
         No hay conexión automática con sindicatos ni fuentes oficiales. Cargá los aumentos publicados (por ejemplo, del acuerdo paritario) y marcá como “estimado” lo que no esté confirmado.
@@ -124,13 +125,6 @@ export default function AgreementForm() {
       </Card>
 
       {usedBy.length ? <Muted>Lo usan: {usedBy.map((i) => i.name).join(', ')}. Si lo eliminás, esos ingresos quedan sin actualización.</Muted> : null}
-      <FormActions
-        onSave={save}
-        onDelete={existing ? () => {
-          for (const inc of usedBy) upsert('incomes', { ...inc, update: { type: 'none' } });
-          remove('agreements', existing.id);
-        } : undefined}
-      />
     </Screen>
   );
 }

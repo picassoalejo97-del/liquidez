@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Switch, Text } from 'react-native';
+import { Switch } from 'react-native';
+import { Text } from '../../ui/Text';
 import { newId } from '../../domain/factory';
 import { centsToInput, numberToInput } from '../../domain/money';
 import { addMonths } from '../../domain/period';
@@ -106,7 +107,7 @@ export default function IncomeForm() {
   };
 
   return (
-    <Screen>
+    <Screen footer={<FormActions errors={errors} labels={{ name: 'el nombre', amount: 'el importe', payDay: 'el día de cobro', aguinaldo: '«¿Cobrás aguinaldo?»', end: 'la fecha de fin', agreement: 'el convenio', pct: 'el aumento', every: 'cada cuántos meses' }} onSave={save} onDelete={existing ? () => remove('incomes', existing.id) : undefined} />}>
       <Stack.Screen options={{ title: existing ? 'Editar ingreso' : 'Nuevo ingreso' }} />
       <Card>
         <Field label="Nombre" value={name} onChangeText={setName} placeholder="Ej: Sueldo, trabajo freelance" error={errors.name} />
@@ -192,7 +193,6 @@ export default function IncomeForm() {
         <Muted>Después de guardar vas a poder ajustar el importe de meses puntuales.</Muted>
       )}
 
-      <FormActions errors={errors} labels={{ name: 'el nombre', amount: 'el importe', payDay: 'el día de cobro', aguinaldo: '«¿Cobrás aguinaldo?»', end: 'la fecha de fin', agreement: 'el convenio', pct: 'el aumento', every: 'cada cuántos meses' }} onSave={save} onDelete={existing ? () => remove('incomes', existing.id) : undefined} />
     </Screen>
   );
 }

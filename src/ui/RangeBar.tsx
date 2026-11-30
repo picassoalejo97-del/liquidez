@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Text } from './Text';
 import { addMonths, capitalize, diffMonths, formatPeriodShort } from '../domain/period';
 import { MAX_RANGE_MONTHS } from '../domain/projection';
 import type { Period } from '../domain/types';
 import { useStore } from '../state/store';
 import { PeriodPicker } from './components';
 import { colors, spacing } from './theme';
+import { animateNext } from './feedback';
 
 /** Moneda de visualización: control segmentado chico. */
 export function CurrencySegment() {
@@ -45,7 +47,7 @@ export function RangeBar({ showAccumulatedOption = true }: { showAccumulatedOpti
   return (
     <View>
       <View style={s.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cambiar período" onPress={() => setOpen(!open)}
+        <Pressable accessibilityRole="button" accessibilityLabel="Cambiar período" onPress={() => { animateNext(); setOpen(!open); }}
           style={({ pressed }) => [s.pill, open && s.pillOpen, pressed && { opacity: 0.8 }]}>
           <Text style={s.pillText} numberOfLines={1}>
             {capitalize(formatPeriodShort(viewRange.from))} → {capitalize(formatPeriodShort(viewRange.to))}
@@ -105,9 +107,9 @@ const s = StyleSheet.create({
   pillText: { color: colors.text, fontSize: 14, fontWeight: '600', flexShrink: 1 },
   pillMuted: { color: colors.muted, fontWeight: '400' },
   chev: { color: colors.primary, fontSize: 12 },
-  segment: { flexDirection: 'row', backgroundColor: '#E8ECF1', borderRadius: 999, padding: 3 },
+  segment: { flexDirection: 'row', backgroundColor: colors.segment, borderRadius: 999, padding: 3 },
   segBtn: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999 },
-  segActive: { backgroundColor: colors.card, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
+  segActive: { backgroundColor: colors.card, shadowColor: colors.shadow, shadowOpacity: 0.08, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
   segText: { fontSize: 13, color: colors.muted, fontWeight: '600' },
   segTextActive: { color: colors.text },
   panel: {
@@ -115,7 +117,7 @@ const s = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
   },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: spacing.md },
-  preset: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: '#F0F3F7' },
+  preset: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: colors.subtle },
   presetActive: { backgroundColor: colors.primarySoft },
   presetText: { fontSize: 13, color: colors.text },
   presetTextActive: { color: colors.primary, fontWeight: '600' },

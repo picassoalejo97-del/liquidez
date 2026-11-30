@@ -43,7 +43,7 @@ export default function VariableExpenseForm() {
   };
 
   return (
-    <Screen>
+    <Screen footer={<FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('variableExpenses', existing.id) : undefined} />}>
       <Stack.Screen options={{ title: existing ? 'Editar gasto variable' : 'Nuevo gasto variable' }} />
       <Card>
         <Field label="Nombre" value={name} onChangeText={setName} placeholder="Ej: Consumos de tarjeta, supermercado" error={errors.name} />
@@ -68,7 +68,6 @@ export default function VariableExpenseForm() {
       ) : (
         <Muted>Después de guardar vas a poder cargar un importe distinto para cada mes.</Muted>
       )}
-      <FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('variableExpenses', existing.id) : undefined} />
     </Screen>
   );
 }

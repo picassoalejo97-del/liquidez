@@ -1,4 +1,6 @@
-# Liquidez: asistente financiero personal (MVP)
+# LIQUI: tu plata, mes a mes
+
+(Antes "Liquidez". El repositorio, la dirección web y el proyecto de Vercel mantienen el nombre `liquidez`.)
 
 App móvil (iOS y Android) para proyectar la liquidez personal mes a mes durante los próximos 12 meses: ingresos en ARS y USD, gastos fijos, cuotas de tarjeta, deudas, gastos variables estimados y saldos opcionales.
 
@@ -50,6 +52,16 @@ Para generar binarios de tienda se usa EAS (`npx eas-cli@latest build`). Eso no 
    - cambiar el importe **solo de un mes**;
    - cambiarlo **desde un mes en adelante**;
    - marcarlo como **"ya ocurrió"** (solo en el mes en curso).
+
+## Identidad visual y diseño
+
+- **Marca:** LIQUI. Concepto: el *nivel del agua* (cuánto te queda). Logo: cuadrado redondeado azul profundo con olas (`src/ui/Logo.tsx`); íconos de la app y favicon en `assets/`.
+- **Paleta** (`src/ui/theme.ts`): Profundo #0B5D7A (marca y botones), Corriente #35B8C4 (acentos y gráficos), Bruma #E3F3F5, Tinta #0F1B24, Pizarra #5C6B75, Niebla #F3F6F7. Estados: ingreso (verde), en negativo (rojo), queda corto (ámbar), estimado y pagado; siempre con signo o palabra, nunca solo color.
+- **Modo oscuro** automático según el dispositivo (se toma al abrir la app).
+- **Tipografías:** Space Grotesk (títulos y cifras) e Inter (textos), cargadas con `expo-font` (`@expo-google-fonts/*`). `src/ui/Text.tsx` elige la variante según el peso, igual en web, iOS y Android.
+- **Íconos:** Feather (`@expo/vector-icons`), de línea, dentro de un cuadrado suave del color de su categoría (`src/ui/icons.ts`).
+- **Pantallas:** Inicio con tarjeta destacada ("Te quedan…" y anillo de pagos del mes), Gastos con el total del mes y su reparto, tarjetas de crédito como tarjetas visuales, listas con íconos y sin centavos, formularios con el botón Guardar fijo abajo y controles segmentados para 2–3 opciones, menú de perfil (Cuenta y datos, Salir), estados vacíos con ícono, gráfico con barras redondeadas y meses cortos en ámbar.
+- **Microinteracciones:** secciones que se despliegan con animación, vibración suave al marcar pagos o guardar (en el celular) y aviso breve "Guardado".
 
 ## Cuentas de usuario y sincronización
 

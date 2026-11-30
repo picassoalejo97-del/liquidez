@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from './Text';
 import { countItems } from '../cloud/sync';
 import type { AppData } from '../domain/types';
 import { useStore } from '../state/store';

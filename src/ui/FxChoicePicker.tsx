@@ -1,5 +1,6 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from './Text';
 import { FX_CASA_LABEL, FX_CASAS, FX_SIDE_LABEL, FX_SIDES, pickSide } from '../domain/assumptions';
 import { formatNumber } from '../domain/money';
 import type { FxChoice, FxSide } from '../domain/types';

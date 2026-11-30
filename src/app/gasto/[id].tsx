@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Switch, Text } from 'react-native';
+import { Switch } from 'react-native';
+import { Text } from '../../ui/Text';
 import { newId } from '../../domain/factory';
 import { centsToInput } from '../../domain/money';
 import { addMonths } from '../../domain/period';
@@ -62,7 +63,7 @@ export default function FixedExpenseForm() {
   };
 
   return (
-    <Screen>
+    <Screen footer={<FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('fixedExpenses', existing.id) : undefined} />}>
       <Stack.Screen options={{ title: existing ? 'Editar gasto fijo' : 'Nuevo gasto fijo' }} />
       <Card>
         <Field label="Nombre" value={name} onChangeText={setName} placeholder="Ej: Alquiler, internet" error={errors.name} />
@@ -103,7 +104,6 @@ export default function FixedExpenseForm() {
         <Muted>Después de guardar vas a poder cambiar el importe de un mes puntual o desde un mes en adelante.</Muted>
       )}
 
-      <FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('fixedExpenses', existing.id) : undefined} />
     </Screen>
   );
 }

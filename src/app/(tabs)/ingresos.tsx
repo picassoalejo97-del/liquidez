@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../../ui/Text';
 import { formatMoney } from '../../domain/money';
 import { fxChoiceLabel } from '../../domain/assumptions';
 import { formatPeriodShort } from '../../domain/period';
 import { useStore } from '../../state/store';
 import { Banner, Button, Card, DemoBadge, EmptyState, ListItem, Muted, Screen, StatusBadge, Title } from '../../ui/components';
 import { incomeRuleLabel } from '../../ui/labels';
-import { spacing } from '../../ui/theme';
+import { spacing, fonts, colors } from '../../ui/theme';
 
 export default function Ingresos() {
   const { data, projection } = useStore();
@@ -22,7 +23,7 @@ export default function Ingresos() {
         </Banner>
       ) : null}
       {data.incomes.length === 0 ? (
-        <EmptyState title="Todavía no cargaste ingresos" text="Por ejemplo: tu sueldo, un trabajo freelance en dólares o un ingreso extra." />
+        <EmptyState icon="briefcase" title="Todavía no cargaste ingresos" text="Por ejemplo: tu sueldo, un trabajo freelance en dólares o un ingreso extra." />
       ) : (
         <Card>
           <Title>Tus ingresos</Title>
@@ -32,6 +33,7 @@ export default function Ingresos() {
             const line = m0?.lines.find((l) => l.itemId === i.id && l.itemType === 'income');
             return (
               <ListItem
+                icon={i.currency === 'USD' ? 'dollar-sign' : 'briefcase'} tone="green"
                 key={i.id}
                 title={i.name}
                 badges={<>{i.kind === 'variable' ? <StatusBadge status="estimated" /> : null}{i.isDemo ? <DemoBadge /> : null}</>}
@@ -39,7 +41,7 @@ export default function Ingresos() {
                 onPress={() => router.push(`/ingreso/${i.id}`)}
                 right={
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={{ fontWeight: '600' }}>{formatMoney(i.amountCents, i.currency)}</Text>
+                    <Text style={{ fontFamily: fonts.display, fontWeight: '600', fontSize: 16, color: colors.text }}>{formatMoney(i.amountCents, i.currency, { decimals: false })}</Text>
                     {line && i.currency === 'USD' ? <Muted style={{ fontSize: 12 }}>≈ {formatMoney(line.amounts.ARS, 'ARS', { decimals: false })} este mes</Muted> : null}
                   </View>
                 }

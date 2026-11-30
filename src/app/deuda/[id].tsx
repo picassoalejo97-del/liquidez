@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Switch, Text } from 'react-native';
+import { Switch } from 'react-native';
+import { Text } from '../../ui/Text';
 import { newId } from '../../domain/factory';
 import { centsToInput } from '../../domain/money';
 import { addMonths, formatPeriodLong } from '../../domain/period';
@@ -52,7 +53,7 @@ export default function DebtForm() {
   };
 
   return (
-    <Screen>
+    <Screen footer={<FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('debts', existing.id) : undefined} />}>
       <Stack.Screen options={{ title: existing ? 'Editar deuda' : 'Nueva deuda o préstamo' }} />
       <Card>
         <Field label="Entidad o descripción" value={name} onChangeText={setName} placeholder="Ej: Préstamo personal banco X" error={errors.name} />
@@ -73,7 +74,6 @@ export default function DebtForm() {
         </Row>
         {end ? <PeriodPicker label="Mes de finalización" value={end} onChange={setEnd} hint={errors.end ?? 'No se proyectan cuotas después de este mes.'} /> : null}
       </Card>
-      <FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('debts', existing.id) : undefined} />
     </Screen>
   );
 }

@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from './Text';
 import { CONVENIOS, findCatalogAgreement, UPDATED_AT } from '../data/convenios';
 import { formatMoney, formatNumber } from '../domain/money';
 import { addMonths, formatPeriodShort } from '../domain/period';

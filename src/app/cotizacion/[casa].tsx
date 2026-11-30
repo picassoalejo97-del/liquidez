@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../../ui/Text';
 import { FX_CASA_LABEL, FX_CASAS, pickSide } from '../../domain/assumptions';
 import { formatNumber, parseDecimal } from '../../domain/money';
 import type { FxCasa } from '../../domain/types';

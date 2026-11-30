@@ -1,6 +1,7 @@
 import { router, Stack } from 'expo-router';
 import React, { useState } from 'react';
-import { Linking, Switch, Text, View } from 'react-native';
+import { Linking, Switch, View } from 'react-native';
+import { Text } from './Text';
 import { findCatalogAgreement, UPDATED_AT } from '../data/convenios';
 import { bonusesFor, resolveAgreement, toPaymentSchedule } from '../domain/agreements';
 import { agreementFactor } from '../domain/assumptions';

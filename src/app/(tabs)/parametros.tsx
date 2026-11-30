@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../../ui/Text';
 import { FX_CASA_LABEL, fxChoiceLabel } from '../../domain/assumptions';
 import { effectiveInflationPct } from '../../domain/inflation';
 import { marginLabel } from '../../domain/margin';
@@ -13,6 +14,7 @@ import { Button, Chips, DemoBadge, Field, ListItem, Muted, Screen } from '../../
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { MarginEditor } from '../../ui/MarginEditor';
 import { ParamRow } from '../../ui/ParamRow';
+import { animateNext } from '../../ui/feedback';
 import { formatQuoteDate } from '../../ui/labels';
 import { colors, spacing } from '../../ui/theme';
 
@@ -21,7 +23,7 @@ type Key = 'fx' | 'quotes' | 'inflation' | 'agreements' | 'margin';
 export default function Parametros() {
   const { data, projection, updateSettings, quotesStatus, quotesError, refreshQuotes, inflationError } = useStore();
   const [open, setOpen] = useState<Key | null>(null);
-  const toggle = (k: Key) => setOpen(open === k ? null : k);
+  const toggle = (k: Key) => { animateNext(); setOpen(open === k ? null : k); };
   const cur = data.settings.displayCurrency;
   const s = data.settings;
 

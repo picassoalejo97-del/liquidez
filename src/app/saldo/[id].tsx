@@ -38,7 +38,7 @@ export default function BalanceForm() {
   };
 
   return (
-    <Screen>
+    <Screen footer={<FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('balances', existing.id) : undefined} />}>
       <Stack.Screen options={{ title: existing ? 'Editar saldo' : 'Nuevo saldo' }} />
       <Card>
         <Field label="Nombre" value={name} onChangeText={setName} placeholder="Ej: Caja de ahorro, billetera" error={errors.name} />
@@ -50,7 +50,6 @@ export default function BalanceForm() {
           Cargá lo que tenés hoy. Si este mes ya cobraste o pagaste algo, marcalo como “ya ocurrió” en ese concepto para que no se cuente dos veces.
         </Muted>
       </Card>
-      <FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('balances', existing.id) : undefined} />
     </Screen>
   );
 }

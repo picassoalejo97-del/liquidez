@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { colors, spacing } from './theme';
+import { animateNext } from './feedback';
 
 /** Sección plegable, con un resumen opcional a la derecha del título. */
 export function Disclosure({ title, badge, children, initiallyOpen = false }: {
@@ -9,7 +11,7 @@ export function Disclosure({ title, badge, children, initiallyOpen = false }: {
   const [open, setOpen] = useState(initiallyOpen);
   return (
     <View style={s.box}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={s.head}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => { animateNext(); setOpen(!open); }} style={s.head}>
         <Text style={s.title}>{title}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           {badge}

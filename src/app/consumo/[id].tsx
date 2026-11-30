@@ -54,7 +54,7 @@ export default function ChargeForm() {
   };
 
   return (
-    <Screen>
+    <Screen footer={<FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('cardCharges', existing.id) : undefined} />}>
       <Stack.Screen options={{ title: existing ? 'Editar consumo' : 'Consumo en un pago' }} />
       <Card>
         <CardPicker cards={cards} value={cardId} onChange={setCardId} error={errors.card} />
@@ -67,7 +67,6 @@ export default function ChargeForm() {
           <Muted>Entra en el resumen que vence en {formatPeriodLong(chargePaymentPeriod(card, { id: '', cardId, description: '', amountCents: 0, currency, date }))}.</Muted>
         ) : null}
       </Card>
-      <FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('cardCharges', existing.id) : undefined} />
     </Screen>
   );
 }

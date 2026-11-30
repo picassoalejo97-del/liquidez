@@ -1,10 +1,13 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from './Text';
 import type { Alert } from '../domain/alerts';
 import type { Period } from '../domain/types';
 import { Button, Card, Divider, Muted, Row, Title } from './components';
 import { colors } from './theme';
+import { animateNext, tap } from './feedback';
+import { toast } from './Toast';
 
 const DOT: Record<Alert['kind'], string> = { overdue: colors.negative, due: colors.warning, income: colors.positive, cardClosed: colors.primary };
 
@@ -26,7 +29,7 @@ export function AlertsCard({ alerts, onPaid }: { alerts: Alert[]; onPaid: (perio
               <Muted style={{ fontSize: 12 }}>{a.detail}</Muted>
             </View>
             {a.item ? (
-              <Button small variant="secondary" title={a.kind === 'income' ? 'Ya lo cobré' : 'Ya lo pagué'} onPress={() => onPaid(a.item!.period, a.item!.key)} />
+              <Button small variant="secondary" title={a.kind === 'income' ? 'Ya lo cobré' : 'Ya lo pagué'} onPress={() => { tap(); animateNext(); onPaid(a.item!.period, a.item!.key); toast(a.kind === 'income' ? 'Marcado como cobrado' : 'Marcado como pagado'); }} />
             ) : a.cardId ? (
               <Button small variant="secondary" title="Importar" onPress={() => router.push(`/importar-resumen?cardId=${a.cardId}`)} />
             ) : null}
