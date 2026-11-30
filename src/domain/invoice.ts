@@ -59,6 +59,9 @@ export function parseAfipQr(text: string): AfipQr | null {
 /** Datos leídos del texto de la factura (PDF). */
 export interface InvoiceText {
   due?: DueDate;
+  /** Lo que dice "Total a pagar" (puede descontar créditos u otros comprobantes). */
+  payCents?: Cents;
+  /** Otro total encontrado (importe total de la factura). */
   totalCents?: Cents;
   cuit?: string;
   provider?: string;
@@ -70,11 +73,30 @@ const rowText = (r: TextRow) => [...r.cells].sort((a, b) => a.x - b.x).map((c) =
 export function parseInvoiceText(rows: TextRow[]): InvoiceText {
   const lines = rows.map(rowText).filter(Boolean);
   const all = lines.join('\n');
-  // Vencimiento: "Vencimiento 15/12/2026", "1er. vencimiento", "Fecha de vto.: 15-12-26". Con varios, el primero.
-  let due = findDueInText(all.replace(/1(?:er|°|º)\.?\s*/gi, ''));
+  // Vencimiento del pago: "Vencimiento 15/12/2026", "1er. vencimiento", "Fecha de vto.: 15-12-26" o
+  // "Hasta 14/12/2026". Con varios, el primero. El "Vto. C.A.E." es el de la autorización de AFIP: no cuenta.
+  const forDue = lines.map((l) => l.replace(/(?:fecha\s+(?:de\s+)?)?v(?:encimiento|to)\.?\s*(?:del?\s+)?C\.?\s*A\.?\s*E\.?[^0-9]{0,12}\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/gi, '')).join('\n');
+  let due = findDueInText(forDue.replace(/1(?:er|°|º)\.?\s*/gi, ''));
   if (!due) {
-    const m = /(?:fecha\s+de\s+)?v(?:encimiento|to)\.?[^0-9\n]{0,30}\n?\s*(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/i.exec(all);
+    const m = /(?:fecha\s+de\s+)?v(?:encimiento|to)\.?[^0-9\n]{0,30}\n?\s*(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/i.exec(forDue)
+      ?? /\bhasta\s+(?:el\s+)?(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/i.exec(forDue);
     if (m) due = findDueInText(`VENCIMIENTO ${m[1]}/${m[2]}/${m[3]}`);
+  }
+  // "Total a pagar": a veces partido en varias líneas ("Total a" / "pagar:" / "$ 114.561,08").
+  // Se toma el primer importe desde la palabra "pagar" en adelante (hasta 4 líneas después).
+  const AMT = /-?\$?\s?\d{1,3}(?:\.\d{3})*,\d{2}/;
+  let payCents: Cents | undefined;
+  const ti = lines.findIndex((l, i) => /total\s+a\s+pagar/i.test(l) || (/total\s+a\s*$/i.test(l) && /^\s*pagar/i.test(lines[i + 1] ?? '')));
+  if (ti >= 0) {
+    const tail = [lines[ti].slice(lines[ti].search(/total\s+a/i)), ...lines.slice(ti + 1, ti + 5)].join('\n');
+    const after = tail.slice(tail.search(/pagar/i));
+    const m = AMT.exec(after);
+    if (m) payCents = parseAmount(m[0]) ?? undefined;
+  }
+  // Respaldo: "Hasta 14/12/2026 Importe $ 114.561,08" (importe al primer vencimiento).
+  if (payCents === undefined) {
+    const h = /\bhasta\s+\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\s+importe\s*:?\s*(\$?\s?\d{1,3}(?:\.\d{3})*,\d{2})/i.exec(all);
+    if (h) payCents = parseAmount(h[1]) ?? undefined;
   }
   // Total: la línea "Total a pagar" / "Importe total" / "Total" con su importe (o el de la línea siguiente).
   let totalCents: Cents | undefined;
@@ -89,25 +111,34 @@ export function parseInvoiceText(rows: TextRow[]): InvoiceText {
   const cuitM = /C\.?U\.?I\.?T\.?\s*(?:N[°º.]?\s*)?:?\s*(\d{2})-?(\d{8})-?(\d)/i.exec(all);
   // Proveedor: primera línea con forma de razón social ("Empresa S.A.").
   const provider = lines.find((l) => /\b(?:S\.?A\.?U?|S\.?R\.?L|S\.?A\.?S)\.?\s*$/i.test(l) && l.length <= 60);
-  return { due, totalCents, cuit: cuitM ? `${cuitM[1]}${cuitM[2]}${cuitM[3]}` : undefined, provider: provider?.replace(/\s+/g, ' ').trim() };
+  return { due, payCents, totalCents, cuit: cuitM ? `${cuitM[1]}${cuitM[2]}${cuitM[3]}` : undefined, provider: provider?.replace(/\s+/g, ' ').trim() };
 }
 
 /** Todo lo leído de una factura, para revisar antes de aplicarlo. */
 export interface InvoiceData {
   cuit?: string;
   provider?: string;
+  /** Lo que se paga: el "Total a pagar" si la factura lo dice; si no, el importe del QR. */
   amountCents?: Cents;
+  /** Importe de la factura según el QR, cuando difiere de lo que se paga. */
+  invoiceCents?: Cents;
   currency: Currency;
   issueDate?: string;
   due?: DueDate;
 }
 
-/** Combina el QR (importe oficial) con el texto (vencimiento, proveedor). */
+/**
+ * Combina el QR (importe oficial de la factura) con el texto (vencimiento, proveedor y
+ * "Total a pagar"). Lo que se paga manda: puede ser menor que la factura si descuenta
+ * créditos u otros comprobantes, o mayor si suma deudas anteriores.
+ */
 export function mergeInvoice(qr: AfipQr | null, text: InvoiceText | null): InvoiceData {
+  const pay = text?.payCents;
   return {
     cuit: qr?.cuit ?? text?.cuit,
     provider: text?.provider,
-    amountCents: qr?.amountCents ?? text?.totalCents,
+    amountCents: pay ?? qr?.amountCents ?? text?.totalCents,
+    invoiceCents: pay !== undefined && qr && qr.amountCents !== pay ? qr.amountCents : undefined,
     currency: qr?.currency ?? 'ARS',
     issueDate: qr?.issueDate,
     due: text?.due,

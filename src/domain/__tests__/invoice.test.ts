@@ -30,7 +30,36 @@ describe('facturas', () => {
       'Subtotal $ 38.000,00',
       'Total a pagar $ 45.300,50',
     ]));
-    expect(t).toEqual({ due: { period: '2026-12', day: 15 }, totalCents: 4530050, cuit: '30655116202', provider: 'EMPRESA DISTRIBUIDORA DE ENERGIA S.A.' });
+    expect(t).toEqual({ due: { period: '2026-12', day: 15 }, payCents: 4530050, totalCents: 4530050, cuit: '30655116202', provider: 'EMPRESA DISTRIBUIDORA DE ENERGIA S.A.' });
+  });
+
+  test('factura con créditos: manda el "Total a pagar", no el importe de la factura; el Vto. C.A.E. no es el vencimiento', () => {
+    // Estructura de una factura real de una prepaga (datos personales quitados).
+    const t = parseInvoiceText(rows([
+      'MUTUAL DE PRUEBA',
+      'FECHA DE EMISION: 01/12/26',
+      'C.U.I.T. N°: 30-54159260-8',
+      '01/12/2026 CUOTA SOCIAL 2026/12 24.000,00',
+      '01/12/2026 SERVICIO DE SALUD 2026/12 161.045,25',
+      '01/12/2026 AJUSTE ADMINISTRATIVO POR BONIFICACIÓN DE CUOTA -36.969,54',
+      'OTROS COMPROBANTES A PAGAR',
+      'FL - 31 - 6456377 COMPROBANTE ACTUAL 148.075,71',
+      '06/11/2026 CL - 86 - 457540 APORTE 10/26 -33.514,63',
+      '¡Escaneá y pagá Total a',
+      'pagar:',
+      '$ 114.561,08',
+      'C.A.E. Nro.: 86484603286417',
+      'Fecha Vto. C.A.E.: 11/12/26 Hasta 14/12/2026 Importe $ 114.561,08',
+      'Hasta 29/12/2026 Importe $ 117.277,91',
+    ]));
+    expect(t.payCents).toBe(11456108);
+    expect(t.due).toEqual({ period: '2026-12', day: 14 });
+    expect(t.cuit).toBe('30541592608');
+    const inv = mergeInvoice({ cuit: '30541592608', issueDate: '2026-12-01', amountCents: 14807571, currency: 'ARS' }, t);
+    expect(inv.amountCents).toBe(11456108);
+    expect(inv.invoiceCents).toBe(14807571);
+    // Sin la línea del total, sale del importe al primer vencimiento ("Hasta ... Importe").
+    expect(parseInvoiceText(rows(['Hasta 14/12/2026 Importe $ 114.561,08', 'Hasta 29/12/2026 Importe $ 117.277,91'])).payCents).toBe(11456108);
   });
 
   test('QR + texto: importe del QR, vencimiento del texto', () => {

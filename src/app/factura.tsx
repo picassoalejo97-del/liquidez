@@ -167,6 +167,18 @@ export default function ScanInvoice() {
               {inv.provider ? ` · ${inv.provider}` : ''}
             </Muted>
             {!inv.due ? <Muted style={{ fontSize: 12, marginTop: 4, color: colors.warning }}>El QR no trae el vencimiento: revisá el día.</Muted> : null}
+            {inv.invoiceCents !== undefined && inv.amountCents !== undefined ? (
+              <View style={{ marginTop: spacing.sm, backgroundColor: colors.warningSoft, borderRadius: 12, padding: spacing.md, gap: 6 }}>
+                <Text style={{ color: colors.text, fontSize: 13 }}>
+                  La factura es de <Text style={{ fontWeight: '700' }}>{formatMoney(inv.invoiceCents, inv.currency)}</Text>, pero el total a pagar es{' '}
+                  <Text style={{ fontWeight: '700' }}>{formatMoney(inv.amountCents, inv.currency)}</Text>: descuenta créditos o suma otros comprobantes. Usamos lo que pagás.
+                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                  <Button small variant={parseCents(amount) === inv.amountCents ? 'primary' : 'secondary'} title="Total a pagar" onPress={() => setAmount(centsToInput(inv.amountCents!))} />
+                  <Button small variant={parseCents(amount) === inv.invoiceCents ? 'primary' : 'secondary'} title="Importe de la factura" onPress={() => setAmount(centsToInput(inv.invoiceCents!))} />
+                </View>
+              </View>
+            ) : null}
           </Card>
 
           <Card>
