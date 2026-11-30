@@ -1,11 +1,11 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { newId } from '../../domain/factory';
 import { centsToInput, parseCents } from '../../domain/money';
 import type { Balance, BalanceKind, Currency } from '../../domain/types';
 import { useStore } from '../../state/store';
 import { MoneyField, Banner, Card, Chips, Field, Muted, Screen } from '../../ui/components';
-import { Errors, FormActions, hasErrors, isNew, requireText } from '../../ui/form';
+import { Errors, FormActions, hasErrors, isNew, requireText, goBack } from '../../ui/form';
 import { BALANCE_KIND_LABEL, CURRENCY_OPTIONS } from '../../ui/labels';
 
 export default function BalanceForm() {
@@ -34,7 +34,7 @@ export default function BalanceForm() {
     setErrors(e);
     if (hasErrors(e)) return;
     upsert('balances', item);
-    router.back();
+    goBack();
   };
 
   return (
@@ -50,7 +50,7 @@ export default function BalanceForm() {
           Cargá lo que tenés hoy. Si este mes ya cobraste o pagaste algo, marcalo como “ya ocurrió” en ese concepto para que no se cuente dos veces.
         </Muted>
       </Card>
-      <FormActions onSave={save} onDelete={existing ? () => remove('balances', existing.id) : undefined} />
+      <FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('balances', existing.id) : undefined} />
     </Screen>
   );
 }

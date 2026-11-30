@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { chargePaymentPeriod } from '../../domain/cards';
 import { newId } from '../../domain/factory';
@@ -7,7 +7,7 @@ import { formatPeriodLong, makePeriod } from '../../domain/period';
 import type { CardCharge, Currency, Period } from '../../domain/types';
 import { useStore } from '../../state/store';
 import { MoneyField, Banner, Card, Chips, Field, Muted, PeriodPicker, Screen } from '../../ui/components';
-import { Errors, FormActions, hasErrors, isNew, requireCents, requireInt, requireText } from '../../ui/form';
+import { Errors, FormActions, hasErrors, isNew, requireCents, requireInt, requireText, goBack } from '../../ui/form';
 import { CURRENCY_OPTIONS } from '../../ui/labels';
 import { CardPicker } from '../../ui/CardPicker';
 
@@ -50,7 +50,7 @@ export default function ChargeForm() {
     setErrors(e);
     if (hasErrors(e)) return;
     upsert('cardCharges', item);
-    router.back();
+    goBack();
   };
 
   return (
@@ -67,7 +67,7 @@ export default function ChargeForm() {
           <Muted>Entra en el resumen que vence en {formatPeriodLong(chargePaymentPeriod(card, { id: '', cardId, description: '', amountCents: 0, currency, date }))}.</Muted>
         ) : null}
       </Card>
-      <FormActions onSave={save} onDelete={existing ? () => remove('cardCharges', existing.id) : undefined} />
+      <FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('cardCharges', existing.id) : undefined} />
     </Screen>
   );
 }

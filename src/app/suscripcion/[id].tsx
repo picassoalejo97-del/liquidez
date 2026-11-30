@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { newId } from '../../domain/factory';
 import { centsToInput } from '../../domain/money';
@@ -6,7 +6,7 @@ import type { CardSubscription, Currency, Period } from '../../domain/types';
 import { useStore } from '../../state/store';
 import { MoneyField, Banner, Button, Card, Chips, Field, Muted, PeriodPicker, Screen, Title } from '../../ui/components';
 import { colors } from '../../ui/theme';
-import { Errors, FormActions, hasErrors, isNew, requireCents, requireInt, requireText } from '../../ui/form';
+import { Errors, FormActions, hasErrors, isNew, requireCents, requireInt, requireText, goBack } from '../../ui/form';
 import { CURRENCY_OPTIONS } from '../../ui/labels';
 import { CardPicker } from '../../ui/CardPicker';
 import { ExpenseRuleEditor, useExpenseRule } from '../../ui/ExpenseRuleEditor';
@@ -52,7 +52,7 @@ export default function SubscriptionForm() {
     setErrors(e);
     if (hasErrors(e)) return;
     upsert('cardSubscriptions', item);
-    router.back();
+    goBack();
   };
 
   return (
@@ -82,7 +82,7 @@ export default function SubscriptionForm() {
             percentHint="Ej.: un servicio que sube 15% cada 3 meses." />
         </Card>
       ) : null}
-      <FormActions onSave={save} onDelete={existing ? () => remove('cardSubscriptions', existing.id) : undefined} />
+      <FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('cardSubscriptions', existing.id) : undefined} />
     </Screen>
   );
 }

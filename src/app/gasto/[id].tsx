@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Switch, Text } from 'react-native';
 import { newId } from '../../domain/factory';
@@ -8,7 +8,7 @@ import type { Currency, ExpenseFrequency, FixedExpense, FxChoice } from '../../d
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { useStore } from '../../state/store';
 import { MoneyField, Banner, Card, Chips, Field, Muted, PeriodPicker, Row, Screen, Title } from '../../ui/components';
-import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireText } from '../../ui/form';
+import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireText, goBack } from '../../ui/form';
 import { CURRENCY_OPTIONS, EXPENSE_FREQ_LABEL } from '../../ui/labels';
 import { MonthlyAdjustments } from '../../ui/MonthlyAdjustments';
 import { ExpenseRuleEditor, useExpenseRule } from '../../ui/ExpenseRuleEditor';
@@ -58,7 +58,7 @@ export default function FixedExpenseForm() {
     setErrors(e);
     if (hasErrors(e)) return;
     upsert('fixedExpenses', item);
-    router.back();
+    goBack();
   };
 
   return (
@@ -103,7 +103,7 @@ export default function FixedExpenseForm() {
         <Muted>Después de guardar vas a poder cambiar el importe de un mes puntual o desde un mes en adelante.</Muted>
       )}
 
-      <FormActions onSave={save} onDelete={existing ? () => remove('fixedExpenses', existing.id) : undefined} />
+      <FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('fixedExpenses', existing.id) : undefined} />
     </Screen>
   );
 }

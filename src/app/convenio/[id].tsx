@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { agreementFactor } from '../../domain/assumptions';
@@ -10,7 +10,7 @@ import type { AgreementIncrease, IncreaseStatus, SalaryAgreement } from '../../d
 import { useStore } from '../../state/store';
 import { CatalogAgreementView } from '../../ui/CatalogAgreementView';
 import { Banner, Button, Card, Chips, Divider, Field, Muted, PeriodPicker, Row, Screen, StatusBadge, Title } from '../../ui/components';
-import { Errors, FormActions, hasErrors, isNew, requireInt, requireNumber, requireText } from '../../ui/form';
+import { Errors, FormActions, hasErrors, isNew, requireInt, requireNumber, requireText, goBack } from '../../ui/form';
 import { colors, spacing } from '../../ui/theme';
 
 interface DraftIncrease { id: string; period: string; percent: string; status: IncreaseStatus }
@@ -54,7 +54,7 @@ export default function AgreementForm() {
     setErrors(e);
     if (hasErrors(e)) return;
     upsert('agreements', item);
-    router.back();
+    goBack();
   };
 
   // Vista previa con lo que está escrito (ignora campos inválidos).

@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Switch, Text } from 'react-native';
 import { newId } from '../../domain/factory';
@@ -10,7 +10,7 @@ import { AgreementPicker, keyForAgreement, type AgreementKey } from '../../ui/Ag
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { useStore } from '../../state/store';
 import { MoneyField, Banner, Card, Chips, Field, Muted, PeriodPicker, Row, Screen, Title } from '../../ui/components';
-import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireInt, requireNumber, requireText } from '../../ui/form';
+import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireInt, requireNumber, requireText, goBack } from '../../ui/form';
 import { CURRENCY_OPTIONS } from '../../ui/labels';
 import { MonthlyAdjustments } from '../../ui/MonthlyAdjustments';
 import { colors, spacing } from '../../ui/theme';
@@ -102,7 +102,7 @@ export default function IncomeForm() {
     if (hasErrors(e)) return;
     if (newAgreement) upsert('agreements', newAgreement);
     upsert('incomes', item);
-    router.back();
+    goBack();
   };
 
   return (
@@ -192,7 +192,7 @@ export default function IncomeForm() {
         <Muted>Después de guardar vas a poder ajustar el importe de meses puntuales.</Muted>
       )}
 
-      <FormActions onSave={save} onDelete={existing ? () => remove('incomes', existing.id) : undefined} />
+      <FormActions errors={errors} labels={{ name: 'el nombre', amount: 'el importe', payDay: 'el día de cobro', aguinaldo: '«¿Cobrás aguinaldo?»', end: 'la fecha de fin', agreement: 'el convenio', pct: 'el aumento', every: 'cada cuántos meses' }} onSave={save} onDelete={existing ? () => remove('incomes', existing.id) : undefined} />
     </Screen>
   );
 }

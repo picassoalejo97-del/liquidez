@@ -80,7 +80,7 @@ export default function CardScreen() {
           <Button title="Guardar" onPress={save} />
           <Button variant="ghost" title="Cancelar" onPress={() => setEditing(false)} />
         </View>
-      ) : <FormActions onSave={save} />}
+      ) : <FormActions errors={errors} onSave={save} />}
     </Card>
   );
 

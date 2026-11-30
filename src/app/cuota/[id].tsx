@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { CARD_FX_DEFAULT } from '../../domain/assumptions';
 import { newId } from '../../domain/factory';
@@ -9,7 +9,7 @@ import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { CardPicker } from '../../ui/CardPicker';
 import { useStore } from '../../state/store';
 import { MoneyField, Banner, Card, Chips, Field, Muted, PeriodPicker, Screen } from '../../ui/components';
-import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireInt, requireText } from '../../ui/form';
+import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireInt, requireText, goBack } from '../../ui/form';
 import { CURRENCY_OPTIONS } from '../../ui/labels';
 
 export default function InstallmentForm() {
@@ -58,7 +58,7 @@ export default function InstallmentForm() {
     setErrors(e);
     if (hasErrors(e)) return;
     upsert('installments', item);
-    router.back();
+    goBack();
   };
 
   return (
@@ -93,7 +93,7 @@ export default function InstallmentForm() {
           </Muted>
         ) : null}
       </Card>
-      <FormActions onSave={save} onDelete={existing ? () => remove('installments', existing.id) : undefined} />
+      <FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('installments', existing.id) : undefined} />
     </Screen>
   );
 }

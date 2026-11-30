@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Switch, Text } from 'react-native';
 import { newId } from '../../domain/factory';
@@ -8,7 +8,7 @@ import type { Currency, Debt, FxChoice } from '../../domain/types';
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { useStore } from '../../state/store';
 import { MoneyField, Banner, Card, Chips, Field, Muted, PeriodPicker, Row, Screen } from '../../ui/components';
-import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireInt, requireText } from '../../ui/form';
+import { Errors, FormActions, hasErrors, isNew, optionalInt, requireCents, requireInt, requireText, goBack } from '../../ui/form';
 import { CURRENCY_OPTIONS } from '../../ui/labels';
 import { colors, spacing } from '../../ui/theme';
 
@@ -48,7 +48,7 @@ export default function DebtForm() {
     setErrors(e);
     if (hasErrors(e)) return;
     upsert('debts', item);
-    router.back();
+    goBack();
   };
 
   return (
@@ -73,7 +73,7 @@ export default function DebtForm() {
         </Row>
         {end ? <PeriodPicker label="Mes de finalización" value={end} onChange={setEnd} hint={errors.end ?? 'No se proyectan cuotas después de este mes.'} /> : null}
       </Card>
-      <FormActions onSave={save} onDelete={existing ? () => remove('debts', existing.id) : undefined} />
+      <FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('debts', existing.id) : undefined} />
     </Screen>
   );
 }

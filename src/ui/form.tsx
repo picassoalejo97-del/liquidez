@@ -1,23 +1,42 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { parseCents, parseDecimal } from '../domain/money';
 import { Button, Muted } from './components';
-import { spacing } from './theme';
+import { colors, spacing } from './theme';
 
 export const isNew = (id: string | undefined) => !id || id === 'nuevo';
 
+/** Volver a la pantalla anterior; si no hay (se entró con un enlace directo), a Inicio. */
+export function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+}
+
 /** Botones Guardar / Eliminar (con confirmación en dos pasos, que funciona igual en iOS, Android y web). */
-export function FormActions({ onSave, onDelete, saveLabel = 'Guardar' }: { onSave: () => void; onDelete?: () => void; saveLabel?: string }) {
+export function FormActions({ onSave, onDelete, saveLabel = 'Guardar', errors, labels }: {
+  onSave: () => void; onDelete?: () => void; saveLabel?: string;
+  /** Errores del formulario: si hay, se avisa junto al botón (los campos pueden estar más arriba). */
+  errors?: Errors;
+  /** Nombre legible de cada campo, para decir cuál falta. */
+  labels?: Record<string, string>;
+}) {
   const [confirm, setConfirm] = useState(false);
+  const failed = errors ? Object.keys(errors).filter((k) => errors[k]) : [];
+  const named = failed.map((k) => labels?.[k]).filter(Boolean);
   return (
     <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>
+      {failed.length ? (
+        <Text accessibilityRole="alert" style={{ color: colors.negative, fontWeight: '600' }}>
+          No se guardó: {named.length ? `revisá ${named.join(', ')}` : 'revisá los datos marcados en rojo'} (más arriba).
+        </Text>
+      ) : null}
       <Button title={saveLabel} onPress={onSave} />
       {onDelete ? (
         confirm ? (
           <>
             <Muted>¿Seguro? Se eliminará y dejará de contarse en la proyección.</Muted>
-            <Button variant="danger" title="Sí, eliminar" onPress={() => { onDelete(); router.back(); }} />
+            <Button variant="danger" title="Sí, eliminar" onPress={() => { onDelete(); goBack(); }} />
             <Button variant="ghost" title="Cancelar" onPress={() => setConfirm(false)} />
           </>
         ) : (

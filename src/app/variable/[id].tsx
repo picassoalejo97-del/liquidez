@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { newId } from '../../domain/factory';
 import { centsToInput } from '../../domain/money';
@@ -6,7 +6,7 @@ import type { Currency, VariableExpense, FxChoice } from '../../domain/types';
 import { FxChoicePicker } from '../../ui/FxChoicePicker';
 import { useStore } from '../../state/store';
 import { MoneyField, Banner, Card, Chips, Field, Muted, Screen } from '../../ui/components';
-import { Errors, FormActions, hasErrors, isNew, requireCents, requireText } from '../../ui/form';
+import { Errors, FormActions, hasErrors, isNew, requireCents, requireText, goBack } from '../../ui/form';
 import { CURRENCY_OPTIONS } from '../../ui/labels';
 import { MonthlyAdjustments } from '../../ui/MonthlyAdjustments';
 
@@ -39,7 +39,7 @@ export default function VariableExpenseForm() {
     setErrors(e);
     if (hasErrors(e)) return;
     upsert('variableExpenses', item);
-    router.back();
+    goBack();
   };
 
   return (
@@ -68,7 +68,7 @@ export default function VariableExpenseForm() {
       ) : (
         <Muted>Después de guardar vas a poder cargar un importe distinto para cada mes.</Muted>
       )}
-      <FormActions onSave={save} onDelete={existing ? () => remove('variableExpenses', existing.id) : undefined} />
+      <FormActions errors={errors} onSave={save} onDelete={existing ? () => remove('variableExpenses', existing.id) : undefined} />
     </Screen>
   );
 }
