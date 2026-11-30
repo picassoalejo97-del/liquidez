@@ -10,6 +10,7 @@ import { defaultDuePeriod, dueAlreadyPassed, parseStatement, type DueDate, type 
 import type { CardStatement, CreditCard, Currency } from '../domain/types';
 import { CardPicker } from '../ui/CardPicker';
 import { PDF_IMPORT_AVAILABLE, PdfPasswordError, pickPdfFile, readPdfRows } from '../pdf/readPdf';
+import { readSheetFile, sheetToRows } from '../domain/sheet';
 import { useStore } from '../state/store';
 import { MoneyField, Banner, Button, Card, Chips, Divider, Field, Muted, PeriodPicker, Row, Screen, Title } from '../ui/components';
 import { CURRENCY_OPTIONS } from '../ui/labels';
@@ -78,8 +79,9 @@ export default function ImportStatement() {
     setBusy(true);
     setError(undefined);
     try {
+      const isPdf = /\.pdf$/i.test(f.name) || new TextDecoder().decode(new Uint8Array(f.data.slice(0, 5))) === '%PDF-';
       // pdf.js puede consumir el buffer: se le pasa una copia para poder reintentar con contraseña.
-      const rows = await readPdfRows(f.data.slice(0), pwd);
+      const rows = isPdf ? await readPdfRows(f.data.slice(0), pwd) : sheetToRows(readSheetFile(f.name, f.data));
       const parsed = parseStatement(rows);
       setDrafts(parsed.items.map(toDraft));
       setDue(defaultDuePeriod(parsed, startPeriod));
@@ -172,7 +174,7 @@ export default function ImportStatement() {
   if (!PDF_IMPORT_AVAILABLE) {
     return (
       <Screen>
-        <Banner tone="info">La importación de resúmenes en PDF por ahora está disponible en la versión web de la app. Desde el celular podés cargar las cuotas a mano.</Banner>
+        <Banner tone="info">La importación de resúmenes (PDF o Excel) por ahora está disponible en la versión web de la app. Desde el celular podés cargar las cuotas a mano.</Banner>
         <Button title="Cargar una compra en cuotas a mano" onPress={() => router.replace('/cuota/nuevo')} />
       </Screen>
     );
@@ -183,15 +185,15 @@ export default function ImportStatement() {
       <Stack.Screen options={{ title: 'Importar resumen' }} />
       {step === 'pick' || (step !== 'review' && !file) ? (
         <Card>
-          <Title>Resumen de tarjeta en PDF</Title>
+          <Title>Resumen de tarjeta (PDF o Excel)</Title>
           <Muted>
-            Elegí el PDF del resumen que descargás del home banking. La app busca las compras en cuotas (por ejemplo «C.05/12» o «Cuota 5 de 12») y te las muestra para que las revises antes de guardarlas.
+            Elegí el resumen que descargás del home banking: PDF, Excel (.xlsx o .xls) o CSV. La app busca las compras en cuotas (por ejemplo «C.05/12» o «Cuota 5 de 12») y te las muestra para que las revises antes de guardarlas.
           </Muted>
           <Muted style={{ marginTop: spacing.sm, fontSize: 12 }}>
             El archivo se lee en tu dispositivo: no se sube a ningún servidor ni se guarda. Solo se guardan las compras que confirmes.
           </Muted>
           <View style={{ marginTop: spacing.md }}>
-            <Button title={busy ? 'Leyendo el PDF…' : 'Elegir PDF'} onPress={choose} disabled={busy} />
+            <Button title={busy ? 'Leyendo el archivo…' : 'Elegir archivo'} onPress={choose} disabled={busy} />
           </View>
           {error ? <Text style={{ color: colors.negative, marginTop: spacing.sm }}>{error}</Text> : null}
         </Card>
@@ -204,7 +206,7 @@ export default function ImportStatement() {
           <Field label="Contraseña del PDF" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" onSubmitEditing={() => read(file, password)} />
           {error ? <Text style={{ color: colors.negative, marginBottom: spacing.sm }}>{error}</Text> : null}
           <Button title={busy ? 'Abriendo…' : 'Abrir'} onPress={() => read(file, password)} disabled={busy || !password} />
-          <View style={{ marginTop: spacing.sm }}><Button variant="ghost" title="Elegir otro PDF" onPress={choose} /></View>
+          <View style={{ marginTop: spacing.sm }}><Button variant="ghost" title="Elegir otro archivo" onPress={choose} /></View>
         </Card>
       ) : null}
 
@@ -215,7 +217,7 @@ export default function ImportStatement() {
             <Muted>{file?.name}</Muted>
             {drafts.length === 0 ? (
               <Muted style={{ marginTop: spacing.sm }}>
-                Puede que el resumen no tenga compras en cuotas, que tu banco use un formato que todavía no reconocemos o que el PDF sea una imagen escaneada. Igual podés importar el total a pagar; las cuotas se pueden cargar a mano en la tarjeta.
+                Puede que el resumen no tenga compras en cuotas, que tu banco use un formato que todavía no reconocemos o que el archivo sea una imagen escaneada. Igual podés importar el total a pagar; las cuotas se pueden cargar a mano en la tarjeta.
               </Muted>
             ) : null}
             {(
@@ -258,7 +260,7 @@ export default function ImportStatement() {
             <Card>
               <Title>Total a pagar del resumen</Title>
               <Muted style={{ marginBottom: spacing.sm }}>
-                {totalsFound ? 'Lo leímos del resumen: revisalo.' : 'No lo encontramos en el PDF: copialo del resumen («Saldo actual» o «Total a pagar»).'}
+                {totalsFound ? 'Lo leímos del resumen: revisalo.' : 'No lo encontramos en el archivo: copialo del resumen («Saldo actual» o «Total a pagar»).'}
               </Muted>
               <Row style={{ alignItems: 'flex-start' }}>
                 <View style={{ flex: 1 }}><MoneyField label="En pesos" value={totalArs} onChangeText={setTotalArs} placeholder="0" /></View>
@@ -327,7 +329,7 @@ export default function ImportStatement() {
                   Cuotas de {formatPeriodLong(due)} en el resumen: {summarize(selected)}
                 </Muted>
               ) : null}
-              <Button variant="ghost" title="Elegir otro PDF" onPress={choose} />
+              <Button variant="ghost" title="Elegir otro archivo" onPress={choose} />
             </View>
           ) : null}
         </>

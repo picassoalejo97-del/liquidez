@@ -120,8 +120,8 @@ function headerColumns(row: TextRow): { ars: number; usd: number } | null {
   for (const c of row.cells) {
     const s = c.str.trim().toUpperCase();
     if (s.length > 25) continue; // textos largos (condiciones legales) no son encabezados
-    if (/^(?:U\$S|USD|U\$D|(?:MONTO |IMPORTE )?(?:EN )?D[OÓ]LARES)$/.test(s)) usd = c.x;
-    if (/^(?:\$|ARS|(?:MONTO |IMPORTE )?(?:EN )?PESOS)$/.test(s)) ars = c.x;
+    if (/^(?:(?:MONTO|IMPORTE)\s*(?:EN\s*)?)?(?:U\$S|USD|U\$D|D[OÓ]LARES)$/.test(s)) usd = c.x;
+    if (/^(?:(?:MONTO|IMPORTE)\s*(?:EN\s*)?)?(?:\$|ARS|PESOS)$/.test(s)) ars = c.x;
   }
   return ars !== undefined && usd !== undefined ? { ars, usd } : null;
 }
@@ -156,8 +156,11 @@ export function findDuePeriod(text: string): Period | undefined {
 export function findDueInTable(rows: TextRow[]): DueDate | undefined {
   for (let i = 0; i < rows.length; i++) {
     for (const head of rows[i].cells) {
-      if (!/^vencimiento$/i.test(head.str.trim()) && !/^vencimiento actual$/i.test(head.str.trim())) continue;
-      const isActual = /actual/i.test(head.str)
+      const h = head.str.trim();
+      // "Fecha de vencimiento" (planillas): una sola fecha de vencimiento, la del resumen.
+      const plain = /^fecha de vencimiento$/i.test(h);
+      if (!plain && !/^vencimiento$/i.test(h) && !/^vencimiento actual$/i.test(h)) continue;
+      const isActual = plain || /actual/i.test(h)
         || rows.slice(i, i + 2).some((r) => r.cells.some((c) => /^actual$/i.test(c.str.trim()) && Math.abs(c.x - head.x) < 30));
       if (!isActual) continue;
       for (const r of rows.slice(i + 1, i + 5)) {

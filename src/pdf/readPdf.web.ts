@@ -75,12 +75,12 @@ export async function readPdfRows(data: ArrayBuffer, password?: string): Promise
   return rows;
 }
 
-/** Abre el selector de archivos del navegador y devuelve el PDF elegido. */
+/** Abre el selector de archivos del navegador y devuelve el resumen elegido (PDF, Excel o CSV). */
 export function pickPdfFile(): Promise<{ name: string; data: ArrayBuffer } | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = 'application/pdf,.pdf';
+    input.accept = 'application/pdf,.pdf,.xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv';
     input.onchange = async () => {
       const file = input.files?.[0];
       if (!file) return resolve(null);

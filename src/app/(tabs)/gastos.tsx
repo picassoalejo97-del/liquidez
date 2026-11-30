@@ -71,7 +71,7 @@ export default function Gastos() {
       <Section
         icon="credit-card" title="Tarjetas de crédito" addLabel="+ Tarjeta" onAdd={() => router.push('/tarjeta/nuevo')} empty={cards.length === 0}
         help="Agregá cada tarjeta que uses y cargale compras en cuotas, suscripciones y consumos en un pago. Cuando cierre el resumen, importalo: pasa a ser el total real a pagar."
-        footer={<View style={{ marginTop: spacing.md, alignSelf: 'flex-start' }}><Button small variant="secondary" title="Importar resumen (PDF)" onPress={() => router.push('/importar-resumen')} /></View>}
+        footer={<View style={{ marginTop: spacing.md, alignSelf: 'flex-start' }}><Button small variant="secondary" title="Importar resumen (PDF o Excel)" onPress={() => router.push('/importar-resumen')} /></View>}
       >
         <View style={s.cards}>
           {cards.map((c) => {

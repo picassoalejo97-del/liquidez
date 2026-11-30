@@ -133,7 +133,7 @@ En Gastos → **Tarjetas de crédito** se agrega cada tarjeta que se use (sin l�
 - **Datos anteriores:** las cuotas que tenían un nombre de tarjeta escrito se agrupan automáticamente en tarjetas (una por nombre) marcadas para revisar cierre y vencimiento. Las cuotas sin tarjeta siguen como "Otras compras en cuotas".
 - Lógica pura y testeada en `src/domain/cards.ts`.
 
-## Importar el resumen de la tarjeta (PDF)
+## Importar el resumen de la tarjeta (PDF o Excel)
 
 En la tarjeta (o en Gastos → Tarjetas de crédito) → **"Importar resumen (PDF)"**. Se elige a qué tarjeta corresponde (o se crea una nueva con la marca leída del resumen). La carga manual sigue disponible.
 
@@ -149,6 +149,7 @@ En la tarjeta (o en Gastos → Tarjetas de crédito) → **"Importar resumen (PD
   - No lee PDFs escaneados (imágenes sin texto).
   - Por ahora está disponible solo en la **versión web**. En la app de celular se muestra un aviso y la opción de cargar a mano.
 - La lógica de lectura es pura y testeable (`src/domain/statement.ts`). Para actualizar pdf.js: `npm run pdfjs:copy`.
+- **Excel y CSV:** el mismo botón acepta `.xlsx`, `.xls` (los que exportan muchos bancos son tablas HTML) y `.csv` (separador `;`, `,` o tabulación). Se leen en el dispositivo (`src/domain/sheet.ts`, con `fflate` para descomprimir el .xlsx) y cada fila se convierte al formato del lector de PDF, así se reutiliza todo: cuotas ("10 de 12", "C.05/12" o en dos columnas "Cuota" / "Total cuotas"), columnas "Monto en pesos / Monto en dólares" (o "Importe $ / Importe U$S"), "Fecha de vencimiento" y "Total a pagar". Las fechas e importes numéricos de Excel se convierten solos. Una hoja puede tener varias tablas (una por tarjeta). Los Excel binarios antiguos (.xls de Excel 97) no se leen: se pide guardarlos como .xlsx o .csv. Probado con la estructura real del resumen en Excel de Visa.
 
 ## Convenios colectivos (paritarias)
 

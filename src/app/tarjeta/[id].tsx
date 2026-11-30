@@ -146,7 +146,7 @@ export default function CardScreen() {
           </View>
         ))}
         <View style={{ marginTop: spacing.md }}>
-          <Button title="Importar resumen (PDF)" onPress={() => router.push(`/importar-resumen?cardId=${cardId}`)} />
+          <Button title="Importar resumen (PDF o Excel)" onPress={() => router.push(`/importar-resumen?cardId=${cardId}`)} />
         </View>
       </Card>
 
