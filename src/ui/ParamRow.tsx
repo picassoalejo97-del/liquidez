@@ -3,8 +3,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, spacing } from './theme';
 
 /** Un parámetro: nombre, valor actual y qué afecta; tocándolo se despliega para cambiarlo. */
-export function ParamRow({ title, value, impact, open, onToggle, children, last }: {
+export function ParamRow({ title, value, impact, open, onToggle, children, last, actionLabel = 'Cambiar' }: {
   title: string; value: string; impact?: string; open: boolean; onToggle: () => void; children: React.ReactNode; last?: boolean;
+  /** Texto de la acción cuando está cerrado (p. ej. "Ver" si solo se consulta). */
+  actionLabel?: string;
 }) {
   return (
     <View style={[s.row, !last && s.sep]}>
@@ -15,7 +17,7 @@ export function ParamRow({ title, value, impact, open, onToggle, children, last 
           <Text style={s.value}>{value}</Text>
           {impact ? <Text style={s.impact}>{impact}</Text> : null}
         </View>
-        <Text style={s.action}>{open ? 'Cerrar' : 'Cambiar'}</Text>
+        <Text style={s.action}>{open ? 'Cerrar' : actionLabel}</Text>
       </Pressable>
       {open ? <View style={s.body}>{children}</View> : null}
     </View>

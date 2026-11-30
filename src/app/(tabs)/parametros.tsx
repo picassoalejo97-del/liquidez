@@ -59,8 +59,8 @@ export default function Parametros() {
             hint="Cada ingreso o gasto en USD puede usar su propio dólar (se elige en ese concepto)." />
         </ParamRow>
 
-        <ParamRow title="Cotizaciones del dólar" open={open === 'quotes'} onToggle={() => toggle('quotes')}
-          value={quotesStatus === 'loading' ? 'Actualizando…' : quotesAge(data, new Date())}
+        <ParamRow title={quotesStatus === 'loading' ? 'Actualizando…' : quotesAge(data, new Date())} open={open === 'quotes'} onToggle={() => toggle('quotes')}
+          actionLabel="Ver" value="Cotizaciones del dólar"
           impact="Se actualizan solas desde DolarApi (dolarapi.com). Se usa siempre el valor de hoy: no se proyecta una suba.">
           <View style={st.qHead}>
             <Text style={[st.qTh, { flex: 1 }]}>Dólar</Text>
