@@ -41,7 +41,7 @@ export function ExpenseRuleEditor({ state, errors, settings, percentHint = 'Ej.:
         </>
       ) : null}
       {s.rule === 'inflation' ? (
-        <Muted>Usa la inflación mensual estimada de Supuestos (hoy {formatNumber(effectiveInflationPct(settings))}%{usesAutoInflation(settings) ? ', promedio del último año según el INDEC' : ''}).</Muted>
+        <Muted>Usa la inflación mensual estimada de Parámetros (hoy {formatNumber(effectiveInflationPct(settings))}%{usesAutoInflation(settings) ? ', promedio del último año según el INDEC' : ''}).</Muted>
       ) : null}
     </>
   );

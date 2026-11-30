@@ -7,7 +7,7 @@ import { useStore } from '../state/store';
 import { Button, Chips, Field, MoneyField } from './components';
 import { colors, spacing } from './theme';
 
-/** Resumen del margen de seguridad con acceso a Supuestos, donde se cambia. */
+/** Resumen del margen de seguridad con acceso a Parámetros, donde se cambia. */
 export function MarginSummary() {
   const { data } = useStore();
   return (
@@ -15,14 +15,14 @@ export function MarginSummary() {
       <Text style={{ flex: 1, color: colors.text, fontSize: 14 }}>
         <Text style={{ fontWeight: '600' }}>Margen de seguridad:</Text> {marginLabel(data.settings)}
       </Text>
-      <Pressable accessibilityRole="button" onPress={() => router.push('/supuestos')}>
-        <Text style={{ color: colors.primary, fontWeight: '600', fontSize: 13 }}>Cambiar en Supuestos</Text>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/parametros')}>
+        <Text style={{ color: colors.primary, fontWeight: '600', fontSize: 13 }}>Cambiar en Parámetros</Text>
       </Pressable>
     </View>
   );
 }
 
-/** Cambiar el margen de seguridad (lo mínimo que querés que te quede libre cada mes). Va en Supuestos. */
+/** Cambiar el margen de seguridad (lo mínimo que querés que te quede libre cada mes). Va en Parámetros. */
 export function MarginEditor() {
   const { data, updateSettings } = useStore();
   const mg = marginOf(data.settings);
@@ -48,9 +48,6 @@ export function MarginEditor() {
     <View>
       <Text style={{ fontSize: 13, color: colors.muted, marginBottom: spacing.sm }}>
         Lo mínimo que querés que te quede libre cada mes para imprevistos. Si un mes queda por debajo, la app avisa que te queda corto (en Proyección, en Inicio y en «¿Me lo puedo permitir?»).
-      </Text>
-      <Text style={{ color: colors.text, fontSize: 14, marginBottom: spacing.sm }}>
-        Hoy: <Text style={{ fontWeight: '600' }}>{marginLabel(data.settings)}</Text>
       </Text>
       <View>
           <Chips value={type} onChange={setType} options={[{ value: 'percent', label: '% de mis ingresos' }, { value: 'amount', label: 'Monto fijo' }]} />

@@ -247,7 +247,7 @@ export function projectLiquidity(
   const warnings = new Set<string>();
   const displayChoice = data.settings.displayFx;
   if (!fxFor(data, displayChoice, todayPeriod, todayPeriod)) {
-    warnings.add(`No hay datos de la cotización ${FX_CASA_LABEL[displayChoice.casa]}. Actualizá las cotizaciones o cargala a mano en Supuestos.`);
+    warnings.add(`No hay datos de la cotización ${FX_CASA_LABEL[displayChoice.casa]}. Actualizá las cotizaciones o cargala a mano en Parámetros.`);
   }
   const initialBalance = computeInitialBalance(data, todayPeriod);
   // El saldo cargado es el de hoy: se acumula desde el mes en curso.

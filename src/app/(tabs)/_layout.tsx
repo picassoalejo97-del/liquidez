@@ -1,6 +1,6 @@
-import { Tabs } from 'expo-router';
+import { router, Tabs } from 'expo-router';
 import React from 'react';
-import { Text } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { SignOutButton } from '../../ui/SignOutButton';
 import { colors } from '../../ui/theme';
 
@@ -14,7 +14,18 @@ const icon = (glyph: string) => {
   return TabIcon;
 };
 
-const renderSignOut = () => <SignOutButton />;
+function HeaderActions() {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Cuenta y datos" onPress={() => router.push('/cuenta')} style={{ paddingHorizontal: 8, paddingVertical: 6 }}>
+        <Text style={{ color: colors.primary, fontSize: 15 }}>Cuenta</Text>
+      </Pressable>
+      <SignOutButton />
+    </View>
+  );
+}
+
+const renderSignOut = () => <HeaderActions />;
 
 export default function TabsLayout() {
   return (
@@ -31,7 +42,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="ingresos" options={{ title: 'Ingresos', tabBarIcon: icon('↓') }} />
       <Tabs.Screen name="gastos" options={{ title: 'Gastos', tabBarIcon: icon('↑') }} />
       <Tabs.Screen name="proyeccion" options={{ title: 'Proyección', headerTitle: 'Proyección', tabBarIcon: icon('▦') }} />
-      <Tabs.Screen name="supuestos" options={{ title: 'Supuestos', headerTitle: 'Saldos y supuestos', tabBarIcon: icon('⚙') }} />
+      <Tabs.Screen name="parametros" options={{ title: 'Parámetros', headerTitle: 'Parámetros', tabBarIcon: icon('⚙') }} />
     </Tabs>
   );
 }

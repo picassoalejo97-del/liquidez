@@ -1,6 +1,6 @@
 import { router, Stack } from 'expo-router';
 import React, { useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Pressable, Switch, Text, View } from 'react-native';
 import { centsToInput, formatMoney, parseCents } from '../domain/money';
 import { overdueUnpaid } from '../domain/today';
 import { useStore } from '../state/store';
@@ -48,9 +48,19 @@ export default function UpdateBalances() {
         <Title>¿Cuánto tenés hoy?</Title>
         <Muted style={{ marginBottom: spacing.sm }}>Mirá tu home banking o billetera y copiá los saldos. Puede ser negativo si estás en rojo.</Muted>
         {data.balances.map((b) => (
-          <MoneyField key={b.id} allowNegative label={`${b.name} · ${BALANCE_KIND_LABEL[b.kind]} (${b.currency})`}
-            value={values[b.id] ?? ''} onChangeText={(v) => setValues((s) => ({ ...s, [b.id]: v }))} />
+          <View key={b.id}>
+            <MoneyField allowNegative label={`${b.name} · ${BALANCE_KIND_LABEL[b.kind]} (${b.currency})`}
+              value={values[b.id] ?? ''} onChangeText={(v) => setValues((s) => ({ ...s, [b.id]: v }))} />
+            <Pressable accessibilityRole="button" accessibilityLabel={`Editar ${b.name}`} onPress={() => router.push(`/saldo/${b.id}`)} style={{ alignSelf: 'flex-end', marginTop: -6, marginBottom: 6 }}>
+              <Text style={{ color: colors.primary, fontSize: 12 }}>Renombrar o eliminar</Text>
+            </Pressable>
+          </View>
         ))}
+        {near.initialBalance ? (
+          <Muted style={{ fontSize: 12 }}>
+            Total hoy: {formatMoney(near.initialBalance.ARS, 'ARS', { decimals: false })} / {formatMoney(near.initialBalance.USD, 'USD', { decimals: false })} (convertido con el dólar de referencia).
+          </Muted>
+        ) : null}
         <Button small variant="ghost" title="+ Agregar otra cuenta" onPress={() => router.push('/saldo/nuevo')} />
       </Card>
 

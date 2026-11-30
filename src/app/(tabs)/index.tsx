@@ -84,13 +84,13 @@ export default function Dashboard() {
         </Banner>
       ) : null}
       {projection.warnings.map((w) => (
-        <Banner key={w} tone="warning" action={<Button small variant="secondary" title="Configurar" onPress={() => router.push('/supuestos')} />}>{w}</Banner>
+        <Banner key={w} tone="warning" action={<Button small variant="secondary" title="Configurar" onPress={() => router.push('/parametros')} />}>{w}</Banner>
       ))}
 
       {isEmpty ? (
         <Card>
           <Title>Primeros pasos</Title>
-          <Muted>1. Cargá tu saldo de hoy y tu sueldo.  2. Cargá tus gastos fijos, cuotas y deudas.  3. Revisá el dólar en Supuestos.</Muted>
+          <Muted>1. Cargá tu saldo de hoy y tu sueldo.  2. Cargá tus gastos fijos, cuotas y deudas.  3. Revisá el dólar en Parámetros.</Muted>
           <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
             <Button title="Agregar un ingreso" onPress={() => router.push('/ingreso/nuevo')} />
             <Button variant="secondary" title="Agregar un gasto" onPress={() => router.push('/gastos')} />

@@ -45,7 +45,7 @@ export function UsdSalaryCard() {
                 </Muted>
               </>
             ) : (
-              <Muted style={{ color: colors.warning }}>No hay datos del dólar {fxChoiceLabel(n.choice)}. Tocá «Actualizar» o cargalo a mano en Supuestos.</Muted>
+              <Muted style={{ color: colors.warning }}>No hay datos del dólar {fxChoiceLabel(n.choice)}. Tocá «Actualizar» o cargalo a mano en Parámetros.</Muted>
             )}
           </View>
         );

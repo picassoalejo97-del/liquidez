@@ -41,9 +41,9 @@ Para generar binarios de tienda se usa EAS (`npx eas-cli@latest build`). Eso no 
 
 1. Al abrirla por primera vez elegí **"Probar con datos de demostración"**. Son datos ficticios, marcados con la etiqueta *Demo*, y se borran con "Borrar demo".
 2. O elegí **"Empezar con mis datos"**:
-   1. En **Supuestos → Cotizaciones del dólar**, cargá la cotización actual y la variación mensual que estimás.
+   1. En **Parámetros**, revisá el dólar de referencia (las cotizaciones se actualizan solas desde DolarApi).
    2. Cargá tus ingresos, gastos, cuotas y deudas.
-   3. Opcionalmente, cargá tus saldos actuales.
+   3. Opcionalmente, cargá tus saldos actuales ("Actualizar saldos" en Inicio).
 3. **Inicio** muestra la liquidez actual, el resumen del mes, el gráfico a 12 meses y las alertas de meses negativos. Tocá un mes para ver su detalle.
 4. **Proyección** muestra la tabla de los 12 meses y los supuestos usados. El detalle de cada mes indica qué regla y qué cotización se aplicó a cada concepto.
 5. En cualquier ingreso o gasto fijo ya guardado, la sección **"Importe mes a mes"** permite:
@@ -87,7 +87,7 @@ src/
   state/store.tsx        Estado global: carga, sincronización con la nube y proyección derivada
   ui/                    Componentes visuales reutilizables
   app/                   Pantallas (Expo Router)
-    (tabs)/              Inicio, Ingresos, Gastos, Proyección, Supuestos
+    (tabs)/              Inicio, Ingresos, Gastos, Proyección, Parámetros
     ingreso/ gasto/ cuota/ deuda/ variable/ saldo/ cotizacion/ convenio/   Formularios
     mes/[period].tsx     Detalle de un mes
 ```
@@ -107,7 +107,7 @@ La interfaz, la persistencia y la lógica de cálculo están separadas. Las pant
 En Gastos → **Tarjetas de crédito** se agrega cada tarjeta que se use (sin límite), con su **día de cierre**, **día de vencimiento** y cómo se paga la parte en dólares: **en pesos** (por defecto al dólar tarjeta venta; se puede elegir otro, por ejemplo MEP) o **con dólares**.
 
 - A cada tarjeta se le cargan **compras en cuotas**, **suscripciones** (mensuales o anuales, en pesos o dólares, con día de cobro y fin opcional) y **consumos en un pago** (con fecha).
-- Las **suscripciones en pesos** pueden tener una **evolución del precio**, igual que los gastos fijos: importe fijo, ajuste % manual (cada N meses desde un mes) o evolución estimada (inflación de Supuestos). El importe cargado es el del primer cobro; con evolución estimada, el resumen proyectado queda como estimado.
+- Las **suscripciones en pesos** pueden tener una **evolución del precio**, igual que los gastos fijos: importe fijo, ajuste % manual (cada N meses desde un mes) o evolución estimada (inflación de Parámetros). El importe cargado es el del primer cobro; con evolución estimada, el resumen proyectado queda como estimado.
 - **Un pago por resumen:** en la proyección, Inicio y "Este mes", cada tarjeta aparece como una sola línea por mes de vencimiento (o dos, pesos y dólares, si la parte en dólares se paga con dólares). Se marca como pagada de una vez.
 - **A qué resumen va cada cosa:** un consumo o cobro hasta el día de cierre entra en el resumen de ese mes; después del cierre, en el del mes siguiente. Se paga al vencimiento (el mes siguiente al cierre si el vencimiento es anterior al cierre; si no, el mismo mes).
 - **Resumen importado = única fuente de verdad:** al cierre se importa el resumen (PDF). Su **total a pagar** reemplaza, para ese mes, todo lo cargado a mano (cuotas, suscripciones y consumos). Las compras en cuotas del resumen reemplazan a las cargadas: desde ese momento los **nombres son los del resumen**, y cada resumen nuevo solo **avanza la cuota** de cada compra hasta terminarla o **agrega** las nuevas. Las que ya no figuran (o se terminaron de pagar) se quitan. Antes de importar se muestra qué cambia, y la importación se puede **deshacer** desde la tarjeta.
@@ -179,7 +179,14 @@ En el ingreso, con la regla **"Convenio / sindicato"**, se elige el convenio de 
 - **Simular suba del dólar** y **¿Cómo se calcula?** (supuestos y estados) son secciones plegables.
 - **¿Por qué cambia?** Debajo de cada mes se ve el motivo principal del cambio contra el mes anterior ("Cobrás aguinaldo", "Terminás de pagar Televisor", "Alquiler sube 10%", "Visa: termina Heladera y se cobra Antivirus"). Al tocar el mes se despliegan todos los motivos con su impacto en el resultado, los cambios menores sumados y el acceso al detalle. El mes en curso no se compara (está a medias). Lógica en `src/domain/changes.ts`.
 - **¿Me lo puedo permitir?** (botón en Proyección y en el "+" de Inicio): se carga una compra en cuotas (con o sin tarjeta), un pago único o un gasto mensual nuevo y se ve, sin guardar nada, cómo queda cada mes con y sin la compra: veredicto (te alcanza / ya tenías meses en negativo / así no te alcanza), el mes más justo y, si está activado, el saldo acumulado más bajo. El rango se extiende hasta la última cuota. Con "Lo compro" se agrega de verdad. Lógica en `src/domain/simulate.ts`.
-- **Margen de seguridad** (`settings.safetyMargin`): lo mínimo que se quiere que quede libre cada mes para imprevistos. Por defecto, **10% de los ingresos del mes**; se puede cambiar a otro porcentaje o a un monto fijo en pesos en **Supuestos → Margen de seguridad** (el simulador y "¿Cómo se calcula?" lo muestran con un acceso para cambiarlo). Veredicto del simulador: **"Sí, te lo podés permitir"** si todos los meses conservan el margen; **"Te alcanza, pero queda corto"** si algún mes queda positivo pero por debajo del margen; **"Así no te alcanza"** si algún mes queda en negativo. En Proyección los meses cortos se resaltan en ámbar ("N meses quedan cortos") e Inicio avisa si alguno de los próximos meses queda corto. Lógica en `src/domain/margin.ts`.
+- **Margen de seguridad** (`settings.safetyMargin`): lo mínimo que se quiere que quede libre cada mes para imprevistos. Por defecto, **10% de los ingresos del mes**; se puede cambiar a otro porcentaje o a un monto fijo en pesos en **Parámetros → Margen de seguridad** (el simulador y "¿Cómo se calcula?" lo muestran con un acceso para cambiarlo). Veredicto del simulador: **"Sí, te lo podés permitir"** si todos los meses conservan el margen; **"Te alcanza, pero queda corto"** si algún mes queda positivo pero por debajo del margen; **"Así no te alcanza"** si algún mes queda en negativo. En Proyección los meses cortos se resaltan en ámbar ("N meses quedan cortos") e Inicio avisa si alguno de los próximos meses queda corto. Lógica en `src/domain/margin.ts`.
+
+## Parámetros
+
+- La pestaña **Parámetros** (antes "Supuestos"; la dirección `/supuestos` redirige) reúne lo que la app asume para proyectar, en una lista: **dólar de referencia**, **cotizaciones del dólar**, **inflación estimada**, **convenios** y **margen de seguridad**.
+- Cada fila muestra el **valor actual** y **qué afecta** (p. ej. "Se aplica a 3 gastos fijos y 1 suscripción", "Sueldo usa Comercio", "2 meses quedan cortos"); al tocarla se despliega para cambiarlo. Las explicaciones largas quedan plegadas ("¿De dónde sale?").
+- **Cotizaciones** en tabla compacta (compra / venta), con la de referencia marcada y cuándo se actualizaron.
+- Los **saldos** se cargan y editan en "Actualizar saldos" (con total y acceso a renombrar o eliminar cada cuenta). **Cuenta y datos** (demo, borrar todo, cuenta) es una pantalla aparte, en el encabezado ("Cuenta"). Lógica de "qué afecta" en `src/domain/params.ts`.
 
 ## Formularios
 
@@ -196,7 +203,7 @@ En el ingreso, con la regla **"Convenio / sindicato"**, se elige el convenio de 
 - **Monedas:**
   - Cada concepto se expresa en ARS y en USD.
   - En su propia moneda se usa el importe original. En la otra moneda se convierte con una cotización visible, sin pasos intermedios, para evitar la doble conversión.
-  - Los ingresos en USD se convierten con la cotización elegida en cada ingreso. El resto usa la cotización "para consolidar" elegida en Supuestos.
+  - Los ingresos en USD se convierten con la cotización elegida en cada ingreso. El resto usa la cotización "para consolidar" elegida en Parámetros.
 - **Cotización de cada mes:**
   - Si el mes tiene un valor cargado a mano, se usa ese valor.
   - Si no, se parte del último valor manual anterior (o del valor actual) y se aplica la variación mensual estimada.
@@ -228,7 +235,7 @@ En el ingreso, con la regla **"Convenio / sindicato"**, se elige el convenio de 
    - Gastos fijos: mensual, bimestral, trimestral o anual.
    - No hay frecuencias quincenales ni aguinaldo como concepto especial (se puede cargar como ingreso de única vez).
 5. **"Sigue al dólar"** (ingreso en ARS indexado): el importe en pesos acompaña la variación de la cotización elegida desde el mes de inicio.
-6. **Inflación estimada:** un único % mensual, usado por los gastos con regla "Evolución estimada". Por defecto es **automático**: el promedio de la inflación interanual del INDEC de los últimos 12 meses publicados, pasado a su equivalente mensual compuesto. Por ejemplo, de nov-2025 a oct-2026 el promedio es 32,83% anual, o sea 2,39% mensual. Se obtiene de ArgentinaDatos (`/v1/finanzas/indices/inflacionInteranual`), se consulta una vez por día y, si falla, se usa el último valor. En Supuestos se puede pasar a "A mano".
+6. **Inflación estimada:** un único % mensual, usado por los gastos con regla "Evolución estimada". Por defecto es **automático**: el promedio de la inflación interanual del INDEC de los últimos 12 meses publicados, pasado a su equivalente mensual compuesto. Por ejemplo, de nov-2025 a oct-2026 el promedio es 32,83% anual, o sea 2,39% mensual. Se obtiene de ArgentinaDatos (`/v1/finanzas/indices/inflacionInteranual`), se consulta una vez por día y, si falla, se usa el último valor. En Parámetros se puede pasar a "A mano".
 7. **Cotización inicial vacía:**
    - En un arranque sin demo, la cotización empieza en 0 y la app pide configurarla.
    - Mientras tanto, la vista en pesos funciona y las conversiones a USD quedan en 0, con un aviso.
@@ -238,7 +245,7 @@ En el ingreso, con la regla **"Convenio / sindicato"**, se elige el convenio de 
 
 - **Cotizaciones del dólar:** se obtienen de **DolarApi** (https://dolarapi.com/v1/dolares), un servicio público y gratuito, sin garantía de disponibilidad.
   - La app ofrece cinco cotizaciones: **Oficial, Blue, MEP, Cripto y Tarjeta**. El usuario no las crea. El dólar tarjeta (oficial con impuestos y percepciones) es el que se sugiere por defecto para las compras en dólares con tarjeta, cargadas a mano o importadas del resumen.
-  - Cada ingreso y cada gasto en USD elige su cotización y su medida: **compra, promedio entre compra y venta, o venta**. Lo que no tiene una elección propia (saldos en USD y la vista en USD) usa la cotización general elegida en Supuestos.
+  - Cada ingreso y cada gasto en USD elige su cotización y su medida: **compra, promedio entre compra y venta, o venta**. Lo que no tiene una elección propia (saldos en USD y la vista en USD) usa la cotización general elegida en Parámetros.
   - Se consultan al abrir la app y al volver a ella, como mucho cada 15 minutos, además del botón "Actualizar".
   - **Próximo sueldo:** en Inicio, cada ingreso en USD muestra su próximo cobro pasado a pesos con la cotización **de hoy** del dólar elegido. Se recalcula cada vez que se actualiza la cotización.
   - **Sueldo ya cobrado:** el día de cobro es obligatorio en los ingresos mensuales. Si el día de cobro de este mes ya pasó, ese cobro se toma como cobrado: no se proyecta, porque ya está en los saldos, y en el detalle del mes figura como "Ya cobrado". La cotización de hoy se aplica al **próximo** cobro. Ejemplo: hoy 29/11, con cobro el día 10, diciembre usa la cotización de hoy.

@@ -265,7 +265,7 @@ export default function Proyeccion() {
           </View>
           <Text style={s.small}>Real: ya ocurrió · Confirmado: compromiso conocido · Estimado: surge de un supuesto.</Text>
           <View style={{ alignSelf: 'flex-start', marginTop: 4 }}>
-            <Button small variant="secondary" title="Editar supuestos" onPress={() => router.push('/supuestos')} />
+            <Button small variant="secondary" title="Editar parámetros" onPress={() => router.push('/parametros')} />
           </View>
         </View>
       </Disclosure>

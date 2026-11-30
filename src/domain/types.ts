@@ -73,7 +73,7 @@ export interface Income {
 export type ExpenseUpdateRule =
   | { type: 'fixed' }
   | PercentRule
-  /** Sigue la inflación mensual estimada configurada en Supuestos. */
+  /** Sigue la inflación mensual estimada configurada en Parámetros. */
   | { type: 'inflation' };
 
 export type ExpenseFrequency = 'monthly' | 'bimonthly' | 'quarterly' | 'annual';
