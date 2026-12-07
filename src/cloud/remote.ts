@@ -59,6 +59,38 @@ export async function pushRemote(userId: string, appData: AppData, expectedUpdat
   return data.updated_at as string;
 }
 
+/** Una versión anterior de los datos, guardada en la nube (tabla user_data_history). */
+export interface CloudVersion {
+  id: number;
+  savedAt: string;
+  reason: string;
+  data: AppData;
+}
+
+/**
+ * Versiones anteriores guardadas en la nube (la más reciente primero). null si el
+ * historial no está activado en el proyecto (falta ejecutar la migración 0003).
+ */
+export async function fetchHistory(userId: string): Promise<CloudVersion[] | null> {
+  const { data, error } = await client()
+    .from('user_data_history')
+    .select('id, data, saved_at, reason')
+    .eq('user_id', userId)
+    .order('saved_at', { ascending: false })
+    .limit(30);
+  if (error) {
+    if (error.code === '42P01' || error.code === 'PGRST205' || /does not exist|could not find the table/i.test(error.message)) return null;
+    throw new Error(error.message);
+  }
+  return (data ?? []).flatMap((r) => {
+    try {
+      return [{ id: r.id as number, savedAt: r.saved_at as string, reason: r.reason as string, data: migrateData(r.data) }];
+    } catch {
+      return [];
+    }
+  });
+}
+
 export async function deleteRemote(userId: string): Promise<void> {
   const { error } = await client().from('user_data').delete().eq('user_id', userId);
   if (error) throw new Error(error.message);

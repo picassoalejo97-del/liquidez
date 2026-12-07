@@ -66,6 +66,8 @@ interface StoreValue {
   backups: LocalBackup[];
   /** Vuelve a los datos de una copia (y los sube a la nube). */
   restoreBackup(savedAt: string): void;
+  /** Reemplaza los datos por una versión anterior (guarda antes una copia de los actuales). */
+  restoreData(data: AppData, reason: string): void;
   /** Reemplaza una cotización (variación estimada, valores a mano). */
   updateQuote(quote: FxQuote): void;
   /** Estado de la consulta de cotizaciones a DolarApi. */
@@ -390,6 +392,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     }),
     clearDemo: () => commit(removeDemoData),
     backups,
+    restoreData: (restored, reason) => commit((d) => { void backupBeforeReplace(d, restored, reason); return restored; }),
     restoreBackup: (savedAt) => {
       const b = backups.find((x) => x.savedAt === savedAt);
       if (b) commit((d) => { void backupBeforeReplace(d, b.data, 'Antes de restaurar una copia'); return b.data; });

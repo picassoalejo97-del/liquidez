@@ -85,7 +85,7 @@ Para generar binarios de tienda se usa EAS (`npx eas-cli@latest build`). Eso no 
 
 - **Guardado condicional:** un dispositivo solo sube sus datos si la nube sigue como en su última sincronización. Si otro dispositivo guardó antes, se **combinan los cambios concepto por concepto** (por cada ingreso, gasto, cuota, etc. gana el lado que lo cambió; pagos marcados y ajustes también se combinan) en vez de pisar todo. Una cuenta que ya tiene datos nunca se sobrescribe con una "primera vez" vacía. Lógica pura y testeada en `src/cloud/sync.ts` (`mergeData`).
 - **Copias en el dispositivo:** antes de reemplazar o borrar los datos de un dispositivo (al traer los de la nube, al combinar, al restaurar o al "Borrar todos mis datos"), se guarda una copia local (las últimas 5). Se ven y restauran en **Cuenta y datos → Copias en este dispositivo**. Si la cuenta está vacía y el dispositivo tiene una copia con datos, Inicio ofrece restaurarla.
-- **Historial en la nube (opcional, recomendado):** `supabase/migrations/0003_user_data_history.sql` guarda en `user_data_history` las últimas 30 versiones de cada usuario antes de cada cambio o borrado. Hay que ejecutarlo una vez en Supabase → SQL Editor.
+- **Historial en la nube:** `supabase/migrations/0003_user_data_history.sql` guarda en `user_data_history` las últimas 30 versiones de cada usuario antes de cada cambio o borrado (ya ejecutado en el proyecto). Se ven y restauran en **Cuenta y datos → Versiones en la nube** (fecha, motivo y resumen; al restaurar, los datos actuales también quedan guardados como versión). Si la tabla no existe, la pantalla avisa que el historial no está activado.
 
 ## Estructura
 
